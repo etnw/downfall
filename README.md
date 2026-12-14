@@ -4,7 +4,7 @@ A computer version of the 1970s two-sided Milton Bradley board game Downfall (Ge
 
 Status: phase 1 (engine and tests) is built, see "Engine (phase 1)" below. No interface yet.
 
-Plan and rules research: [261214v9_downfall-rules-and-plan.md](261214v9_downfall-rules-and-plan.md). Earlier versions are in `_archive/`.
+Plan and rules research: [261214v10_downfall-rules-and-plan.md](261214v10_downfall-rules-and-plan.md). Earlier versions are in `_archive/`.
 
 Planned modes: solo practice; two players side by side; two players with one side hidden; one player against the computer (hidden or both sides visible).
 

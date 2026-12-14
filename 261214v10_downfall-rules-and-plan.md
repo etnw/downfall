@@ -1,0 +1,195 @@
+# Downfall (Slotter): rules and build plan
+
+Version: 261214v10. Status: plan only, nothing built yet. Replaces earlier versions (archived in `_archive/`).
+
+What changed since v1: the official rule sheet was read (section 2), the chip layout was corrected (section 3), the user's answers on turns, winning and UI were added (sections 4 and 5), and the remaining open points are now small (section 7). v3 added an editable geometry; v4 changed it from a player-facing editor to a developer config file used for tuning and balance (section 4.1); v5 recorded the side-advantage evidence and the search method for the offsets (section 4.2); v6 added selectable chip starting orders (section 4.3); v7 moved the key step into the geometry file, per wheel (section 4.1); v8 makes two feeds of five chips per player the only starting layout, in every mode including solo (sections 3 and 5); v9 made the ghost chips on the far side in solo mode fixed behaviour; v10 corrects the colour order in the 5-5-3-3-1 / 4-4-2-2-1 starting order (4.3) and records that phase 1 (engine) is built.
+
+## 1. What the game is
+
+Downfall is a two-player Milton Bradley game from 1970 (German edition: Slotter). A vertical, two-sided board carries five wheels ("dials" in the English rules) per side. Players turn wheels so that their numbered chips ("disks" in the rules) fall from a chute, wheel by wheel, into a tray at the bottom, in the order 1-2-3-4-5. Each player sees only their own side. The two sides are mechanically coupled, so every turn also moves the opponent's chips [1][2][3].
+
+Date and naming (sources differ): English Wikipedia says 1970 [2]; the rule sheet carries "(c) 1994, 1970 Western Publishing" [3]; German Wikipedia gives early 1970s, with 1973 in the infobox and Slotter in German in 1977 [1].
+
+## 2. Rules, from the official rule sheet [3]
+
+Source: Golden (Western Publishing) 1994 instructions, a two-page scan. The Hasbro file linked from [2] is byte-identical to it, so both links give the same sheet.
+
+**Contents.** Plastic base, two-sided plastic frame, 20 chips in 4 colours.
+
+**Object.** Be the first player to get all your chips through the wheels and into the bottom tray in the right order.
+
+**Setting up.** Neither player may see the opponent's side. Set all wheels to the start position, where the arrows on the wheels line up with those on the frame. Each player chooses a set of five matching-coloured chips and fills the chute in the order 1-2-3-4-5, starting with 1.
+
+**Turn (2 players).**
+1. Decide who starts. On your turn, turn any one wheel slowly, in either direction, as far as you like. You may keep turning after a chip has fallen into or out of the wheel. That chip might be yours or your opponent's, and you may have helped the opponent without knowing it.
+2. The pockets ("gates") on each wheel are positioned differently on the two sides of the frame. Turning a wheel therefore opens and closes gates on both sides, and helps or hinders the opponent without your knowing.
+3. Once a chip reaches wheel 2, it can move to either of the two wheels next to it. For example, from wheel 2 to wheel 3 or wheel 4.
+4. You may never turn the wheel your opponent has just moved. If you do by mistake, you miss your next turn.
+   Exception: when your very last chip reaches the bottom wheel (wheel 5), you may turn it even if your opponent has just moved wheel 5 on their last turn.
+5. If you let one of your chips fall into the tray in the wrong order (for example 1, then 3, instead of 1-2-3), you immediately lose the game.
+
+**Winning.** You win if you are the first to get all your chips into the tray in the correct order, or if you force your opponent's chips into the tray in the wrong order.
+
+**Alternative games (all from [3]).**
+| Variant | Rule |
+|---|---|
+| Beginner level | Chips may drop out in any order. First player to get all their chips out wins. |
+| 10 chips each (the standard game in this project) | Each player has two colours, in two chutes. The colours may come out jumbled, but each colour must drop in 1-2-3-4-5 order. |
+| Reverse order | Chutes are loaded 5-4-3-2-1. To win, chips must still come out 1-2-3-4-5. |
+| Random order | Each set is loaded into the opponent's chute in random order. Chips must still come out 1-2-3-4-5. |
+| Team play (4 players) | Two teams of two. Both chutes on each side are filled. Turns alternate by player number between the teams. Out of scope here. |
+
+### Differences between sources
+- English Wikipedia [2] adds "players cannot repeat the same dial more than three consecutive times". This is not in the official rule sheet [3]. Plan: implement it as an option, off by default.
+- [3] says losing a wrong-order chip loses "the game"; [1] says "the round". Plan: the game ends immediately, as in [3].
+- [3] describes the base game as five chips each (one chute) and ten chips each as an alternative. The user's own edition (MB Games, photo, section 3) always starts with two feeds of five chips per player, in every mode including solo. Plan: the game always uses two feeds of five chips per player; the five-chip game is not offered.
+- [3] says a mistakenly turned wheel costs your next turn. The user's description is "the other player cannot turn the same wheel". Plan: the interface blocks the move by default; an option "classic penalty" allows it and skips the next turn.
+
+## 3. Components and geometry
+
+### Confirmed by the user
+- Each player has two sets of chips numbered 1 to 5 (ten chips, two colours), all on their own side. They sit in two chutes, left and right, at the top of the side. The left chute feeds wheel 1 at roughly 10 o'clock and the right chute at roughly 2 o'clock. (Correction to v1: both colours in the user's photo belong to one player; the other player's two colours are on the other side. This also matches "20 chips in 4 colours" in [3].)
+- Slots per wheel: wheel 1 has 1, wheel 2 has 3, wheel 3 has 2, wheel 4 has 4, wheel 5 has 5. Slots are equally spaced around each wheel.
+- The two sides of a wheel are rigidly coupled. Turning wheel n on one side turns wheel n on the other side, including any chips in it.
+- The slots on the front and back of a coupled wheel are not aligned with each other.
+- A player sees only their own chips.
+
+### From the photo and the rule sheet diagram
+- Layout: wheel 1 top centre, wheel 2 right, wheel 3 left, wheel 4 right, wheel 5 bottom left, tray bottom right.
+- Chip routes: 1 to 2; 2 to 3 or 4; 3 to 4 or 5; 4 to 5; 5 to the tray. This matches the German article's commented table [1].
+- Wheels are different sizes. Each carries an arrow that must line up with the frame arrow at the start.
+
+### Not known yet (see section 7)
+Exact start angles, the front-to-back offset of each wheel, the width of a slot, and the exact contact angles between neighbouring wheels. The German table [1] lists angles for the compact edition only, and the user's edition may differ. Because of this, the geometry lives in a developer config file (section 4.1), with a best-estimate default that can be tuned.
+
+## 4. Game engine design
+
+Pure logic, no graphics, driven by a data file so editions can differ.
+
+- **Wheel model.** Each wheel has k slots (1, 3, 2, 4, 5) equally spaced. A wheel has one rotation angle; each side has its own slot offset, and the back side turns in the mirrored direction when seen from the front.
+- **Chips.** A chip is in a chute, in a slot of one wheel on one side, or in the tray.
+- **Transfers.** For each allowed link (chute to 1, 1 to 2, 2 to 3, 2 to 4, 3 to 4, 3 to 5, 4 to 5, 5 to tray) the data file gives the contact angle on each of the two wheels and a tolerance. A chip moves down when its slot and a free slot on the next wheel are both within tolerance of the contact angles. Chips only move down, never up.
+- **Slow turning.** Because the rules require turning slowly, every key press is simulated in fine sub-steps (for example 1 degree), with gravity resolved to a fixed point after each sub-step, lowest wheel first. A chip can therefore fall in the middle of a 15-degree step, as on the real toy, and the order of falls is deterministic.
+- **Fork.** The choice between wheel 3 and 4 is not a setting: it follows from which wheel you turn and when its gate opens.
+- **Geometry as an editable data file.** See 4.1.
+- **Rules module.** Legal wheel selection (not the wheel the opponent just turned; the last-chip exception on wheel 5; optional three-in-a-row limit; optional classic penalty), wrong-order detection per colour, win detection including "force the opponent into a wrong order", and the variants in section 2. If a single turn would cause chips of both players to fall out of order, the plan is: the first fall in event order decides. This edge case is not covered by [3].
+- **Events.** Wheel rotated, chip moved from a to b, chip in tray, loss, win. Sound cues use them: the audible hand-over of chips is part of the original's hidden information [1].
+- **History.** The game state is an ordered log of turns. Undo steps back through the whole game to the start, and redo steps forward, for analysis. The log can be exported as text.
+- **Tests.** Node unit tests for: gravity and fixed point, coupling and mirrored direction, slow-turning order, legal-move rules, loss and win, and replay of a full game from a log.
+
+### 4.1 Geometry in a config file (developer tuning, not a player setting)
+
+All geometry lives in one config file, `config/geometry.json`. It is not exposed in the game's menus. Players cannot change it; it exists so the author can tweak the game, in particular to balance the two sides.
+
+Per wheel (five wheels), one number each unless stated:
+| Parameter | Meaning |
+|---|---|
+| Diameter | Wheel diameter (relative units). Together with the wheel centre it fixes where neighbouring wheels touch, so the contact angles follow from the layout. |
+| Centre position | x and y of the wheel centre on the frame (two numbers). Needed because a diameter change moves the contact points. |
+| Start angle | Angle in degrees of slot 1 on player 1's side at the start of the game (the "arrows lined up" position). |
+| Side offset | Angle in degrees by which slot 1 on player 2's side is shifted relative to player 1's side at the start. This is the one number per wheel that makes the two sides unaligned. Each side uses its own view, and the back side turns in the mirrored direction. |
+| Slot count | Default 1, 3, 2, 4, 5, slots equally spaced. Part of the file, for experiments. |
+| Key step | Degrees turned by one press of Left or Right on this wheel. Default 15 for wheels 1 to 4 and 12 for wheel 5. See the note below the table. |
+
+Key step, by wheel. The slot pitch (360 divided by the slot count) is 360 degrees for wheel 1, 120 for wheel 2, 180 for wheel 3, 90 for wheel 4 and 72 for wheel 5. A step of 15 degrees divides the pitch of wheels 1 to 4 evenly (24, 8, 12 and 6 steps per slot pitch), but not 72 (4.8 steps), so wheel 5 uses 12 degrees (6 steps per pitch). The step only decides which resting positions a player can reach. A chip still falls whenever a slot passes its gate during the movement, because each press is simulated in fine sub-steps of 1 degree (4). So a coarse step cannot make a chip skip a gate; it can only make some exact alignments impossible to stop on. The loader warns when a step does not divide the slot pitch, and when a step is not a whole multiple of the 1-degree sub-step.
+
+Global values: slot width (the tolerance within which a chip falls), chute entry angles on wheel 1 (default about 10 and 2 o'clock), exit angle of wheel 5 into the tray, and an optional per-link override of a contact angle.
+
+How it is used:
+- The file is read at build time and embedded in the single HTML file, so the shipped game runs offline and has no way for a player to edit it from the interface. During development the engine and the tests read the same file directly.
+- A schema check at load time rejects impossible values (overlapping wheels, unreachable wheel, no route to the tray).
+- Several named presets can sit in the file ("best estimate", "MB compact edition from [1]", "balanced"), with one marked as the shipped default.
+- The geometry is stored in every exported game log, so an analysis can be replayed with the exact geometry that was used.
+
+### 4.2 Balancing the two sides (optional, developer tool)
+
+Evidence so far: a single BoardGameGeek rating comment (screenshot supplied by the user, a 1-star rating dated Dec 2026) says: "Broken - one side has an unmistakable advantage over the other due to how the wheels are set up. Guaranteed win if you're making a basic effort." The reviewer gives no explanation. This is one unverified opinion, not a measurement, and the page itself was not opened here. A second effect, the advantage of moving first, would be mixed into any real result.
+
+The offsets on the real game are fixed once and for all (not random). What is unknown is which values the manufacturer chose, and which values would make the two sides fair. The config file holds the values; the search below looks for good ones.
+
+Plan: a command-line script (Node, not part of the shipped game) that plays many computer-against-computer games with a given geometry preset and reports:
+- win rate of side 1 against side 2, with the starting player alternated, so the geometry effect and the first-move effect are measured separately;
+- average length of a game and how often games end by a forced wrong order;
+- the same figures for each preset in the config file.
+
+The script is used to try different side offsets and start angles and to pick a preset whose win rates are close to 50 percent. Search method:
+- Only part of the range matters. A wheel with k equally spaced slots looks the same after a turn of 360/k degrees, so its side offset only needs to be searched over 0 to 360/k degrees: 360 for wheel 1, 120 for wheel 2, 180 for wheel 3, 90 for wheel 4, 72 for wheel 5. The same holds for start angles.
+- At a 15-degree resolution this is 24 x 8 x 12 x 6 x 5 = 69,120 offset combinations. That is too many for long games each, so the search starts coarse (30 degrees), keeps the most balanced presets, and refines around them.
+- Besides self-play with a computer opponent, the script can look for a forced win from the start position (search with a depth limit) and report whether one side has one. This tests directly whether the reviewer's "guaranteed win" claim holds for a given geometry.
+- A design hypothesis to test first: choose offsets so that the two sides are equivalent under a symmetry (for example a mirror image shifted by half a slot pitch), and check whether that also balances the results. Not assumed to work.
+
+The script depends on the computer opponent (phase 6), so it comes after that; until then the config values are a best estimate.
+
+### 4.3 Chip starting order
+
+The order in which chips are loaded into the chutes is a setting. Chips must still leave through the tray in the order 1-2-3-4-5 (per colour) to win, whatever the starting order. The order is listed from the exit of the chute (the chip that enters wheel 1 first) to the back.
+
+| Option | Layout (two feeds of five chips per player: two colours, two chutes) |
+|---|---|
+| 1-2-3-4-5 (default) | Each chute holds one colour in order 1-2-3-4-5. |
+| 5-4-3-2-1 | Each chute holds one colour in order 5-4-3-2-1. This is the "reverse order" variant of the rule sheet [3]. |
+| 5-5-3-3-1 / 4-4-2-2-1, alternating colours | Chute A holds 5, 5, 3, 3, 1 and chute B holds 4, 4, 2, 2, 1, with the two colours alternating inside each chute. Chute A starts with colour 1 and chute B starts with colour 2, so that each colour holds exactly one chip 1. Together the two chutes hold the full set of both colours. |
+
+Notes:
+- The 5-5-3-3-1 / 4-4-2-2-1 option is the user's wording; the reading above (chute A and chute B of one player, two colours alternating) is my interpretation and still to confirm (section 7).
+- Which chute is "A" (left or right) is a setting. Both players get the same starting order.
+- The rule sheet's other variant, random order [3], stays as a separate option.
+- Checks at game start: every colour has all five numbers; the layout is solvable in principle (enough free slots on the wheels to park chips that must wait).
+- Starting order is stored in the game log, so a replay and the undo history restore it exactly.
+
+## 5. User interface and modes
+
+### Controls (all modes)
+- Keys 1 to 5 select a wheel; Left and Right arrows turn it by one step; Enter ends the turn.
+- One step is set per wheel in `config/geometry.json` (default 15 degrees for wheels 1 to 4, 12 degrees for wheel 5). It is not a player setting.
+- You may turn back and forth within a turn, with no limit on total rotation (the rules allow any amount and either direction [3]).
+- The wheel the opponent just moved is shown as locked and cannot be selected.
+- Undo and Redo keys go through the history to the beginning of the game.
+- Only the active player's input is accepted. Both players can therefore share one keyboard with one control set, so there is no key conflict in two-player modes.
+
+### Modes
+1. **Solo (practice).** Your side starts exactly as in a two-player game: two feeds of five chips (ten chips). The far side always carries ghost chips with their own two feeds of five, so the coupling affects you as in a real game. The ghost player never moves; you cannot lose by the ghost chips' order, and a wrong-order ghost chip simply counts as a note in the log. The turn rules about the opponent's last wheel do not apply. Turn counter and timer.
+2. **Two players, side by side.** Both sides drawn at once, one half of the screen each. Note that this removes the hidden-information element by design, as requested.
+3. **Two players, one hidden.** One screen, hot-seat. Only the active player's side is visible. A cover screen between turns ("hand over to player 2"). The opponent's chips and pockets are never drawn; the sound of chips changing wheels stays on.
+4. **One player against the computer.** The same choice: hidden (your side only) or both sides visible.
+   - Easy: random legal wheel, avoids a loss it can see.
+   - Medium: searches ahead on its own side, using only what a human could see and hear.
+   - Hard: tracks the set of opponent positions consistent with what it has seen and heard and plays to hurt the opponent while keeping its own order safe. An option lets it see everything, for testing.
+
+### Settings
+Variant (standard ten chips, beginner, random order), starting order (4.3), three-in-a-row limit on or off, classic penalty on or off, sound on or off, colour-blind safe chip numbers.
+
+### Technology and location
+Single self-contained HTML file with JavaScript and SVG, no libraries, runs offline in any browser. Proposed location: `downfall/` in this repository. Public release would need a different name and own artwork, since Downfall and Slotter are Milton Bradley and Hasbro names.
+
+## 6. Build phases
+| Phase | Content | Done when |
+|---|---|---|
+| 0 | Settle section 7 | Geometry data file agreed |
+| 1 | Engine, rules, history, tests | Tests pass; a scripted full game replays. DONE (92 tests pass; geometry values are placeholders) |
+| 2 | Renderer for one side, keyboard controls, sound | A chip can be walked to the tray by hand |
+| 2b | Geometry config file, loader, schema check, build-time embedding, debug drawing of contact points | Editing `config/geometry.json` changes the game on the next build |
+| 3 | Solo mode | Timer, move counter, undo and redo |
+| 4 | Side-by-side mode | Both sides, half screen each |
+| 5 | Hidden hot-seat mode | Cover screen, own-side view only |
+| 6 | Computer opponent | Three levels, hidden or visible |
+| 6b | Balance script (4.2) | Win-rate report per preset; a balanced preset chosen |
+| 7 | Polish | Touch support, accessibility, rules page, variants |
+
+## 7. Remaining open points
+
+1. **Geometry numbers.** Start angle of each wheel, front-to-back offset of each wheel, slot width, contact angles. Proposal: I derive a first estimate from the rule sheet diagram and your photo, and you correct it in the config file (4.1) against your physical copy. A close-up photo of each side at the start position, with arrows lined up, would shorten this considerably.
+2. **Fixed or random offsets.** Real copies have fixed offsets. Default: fixed per preset in the config file. A random offset per game is dropped from the plan.
+3. **Two chips hitting the tray in the wrong order in the same turn.** Proposal in section 4; confirm or change.
+4. **Chute loading.** Which colour goes in which chute? Proposal: your choice, fixed per game (the opponent never sees your side).
+5. **Reading of the 5-5-3-3-1 / 4-4-2-2-1 starting order.** My interpretation is in 4.3: the two chutes of one player, colours alternating inside each chute, the first number listed leaves the chute first. Confirm or correct.
+
+## Sources
+
+[1] Slotter. de.wikipedia.org. https://de.wikipedia.org/wiki/Slotter. Published: date unknown (raw wikitext, including a commented-out table for the MB compact edition). Accessed: 2026-12-14. Secondary.
+[2] Downfall (board game). en.wikipedia.org. https://en.wikipedia.org/wiki/Downfall_(board_game). Published: date unknown (raw wikitext). Accessed: 2026-12-14. Secondary.
+[3] Downfall instructions (Golden, Western Publishing, (c) 1994, 1970). Scanned two-page rule sheet, hosted by Fab Tin Toys. https://www.fabtintoys.com/pdf/downfall-rules.pdf. Published: 1994 (printed on the sheet). Accessed: 2026-12-14. Primary (publisher's document, hosted on a retailer's site). The identical file is at https://www.hasbro.com/common/instruct/DownFall.PDF (checked byte for byte).
+
+User-supplied, not a web source: the user's description of their MB Games edition and a photo of it (chutes, wheel layout, slot counts per wheel).
+
+Not opened, so not relied on: BoardGameGeek entry 1099, and retailer and review pages from search results.
