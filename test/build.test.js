@@ -65,7 +65,7 @@ test('build: all engine modules and interface modules are inside, the Node loade
   for (const name of ['angles', 'geometry', 'rng', 'setup', 'state', 'physics', 'rules', 'game']) {
     assert.ok(page.modules.includes('src/engine/' + name + '.js'), name);
   }
-  for (const name of ['keymap', 'settings', 'transform', 'animation', 'sound', 'render', 'app', 'main']) {
+  for (const name of ['keymap', 'settings', 'transform', 'animation', 'sound', 'render', 'duo', 'boardview', 'app', 'main']) {
     assert.ok(page.modules.includes('src/ui/' + name + '.js'), name);
   }
   assert.equal(page.modules.includes('src/engine/load-node.js'), false);
@@ -139,6 +139,14 @@ test('build: the page can say what each geometry is, offers the choice and lists
   assert.ok(/id="geometry-options"/.test(page.html));
   assert.ok(/id="hints"/.test(page.html));
   assert.ok(/aria-live="polite"/.test(page.html));
+});
+
+test('build: the page holds the layout for two players, the key list overlay and the mode list', () => {
+  for (const id of ['duo', 'duo-top', 'duo-stage', 'duo-bottom', 'duo-turn-banner', 'duo-message', 'help', 'help-hints', 'mode-options', 'two-player-fieldset', 'first-options', 'seed-option', 'three-option', 'penalty-option']) {
+    assert.equal(page.html.split('id="' + id + '"').length, 2, 'one element with id ' + id);
+  }
+  assert.ok(/Two players, side by side/.test(page.html));
+  assert.ok(/not built yet/.test(page.html));
 });
 
 test('build: the bundled engine plays a whole game with each embedded geometry', () => {

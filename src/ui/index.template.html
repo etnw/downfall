@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Downfall (Slotter): solo practice</title>
+<title>Downfall (Slotter)</title>
 <style>
 /*__CSS__*/
 </style>
@@ -11,7 +11,7 @@
 <body>
 <main id="game">
   <div id="board-wrap">
-    <svg id="board" role="img" aria-label="Your side of the board: five wheels, two chutes at the top and the tray at the bottom."></svg>
+    <svg id="board" class="board-svg" role="img" aria-label="Your side of the board: five wheels, two chutes at the top and the tray at the bottom."></svg>
   </div>
   <aside id="panel">
     <h1>Downfall <span>(Slotter)</span></h1>
@@ -36,29 +36,85 @@
     </footer>
   </aside>
 </main>
+<main id="duo" hidden>
+  <header id="duo-top">
+    <h1>Downfall</h1>
+    <dl id="duo-status">
+      <div><dt>Turn</dt><dd id="duo-turn">1</dd></div>
+      <div><dt>Time</dt><dd id="duo-time">0:00</dd></div>
+      <div><dt>Wheel</dt><dd id="duo-wheel">none</dd></div>
+      <div><dt>Locked</dt><dd id="duo-locked">none</dd></div>
+    </dl>
+    <p id="duo-turn-banner"></p>
+    <p id="duo-top-hint"><kbd>H</kbd> keys and settings</p>
+  </header>
+  <div id="duo-stage">
+    <div id="duo-notice" role="alert" hidden></div>
+    <div id="duo-result" hidden>
+      <p id="duo-result-title"></p>
+      <p id="duo-result-reason"></p>
+      <p id="duo-result-keys"><kbd>Z</kbd> steps back, <kbd>R</kbd> restarts, <kbd>N</kbd> start screen</p>
+    </div>
+  </div>
+  <footer id="duo-bottom">
+    <p id="duo-message" role="status" aria-live="polite"></p>
+    <ol id="duo-log" aria-label="Log"></ol>
+    <p id="duo-keys"></p>
+  </footer>
+</main>
+<div id="help" role="dialog" aria-modal="true" aria-labelledby="help-title" hidden>
+  <div id="help-box">
+    <h1 id="help-title">Keys</h1>
+    <p id="help-who"></p>
+    <table id="help-hints"></table>
+    <p class="small">Chips: player 1 has blue (solid) and yellow (ringed), player 2 has green (solid) and white (ringed). Every chip carries its number.</p>
+    <p class="small" id="help-setup"></p>
+    <p class="small" id="help-geometry"></p>
+    <p><kbd>H</kbd>, <kbd>?</kbd> or <kbd>Esc</kbd> closes this list.</p>
+  </div>
+</div>
 <div id="start" role="dialog" aria-modal="true" aria-labelledby="start-title" hidden>
   <div id="start-box">
-    <h1 id="start-title">Downfall <span>(Slotter)</span></h1>
-    <p>Solo practice. Turn the wheels so that your ten chips fall from the two chutes, wheel by wheel, into the tray. In the standard rules each colour must arrive in the order 1, 2, 3, 4, 5. The far side of the frame carries hidden chips that turn with your wheels.</p>
+    <div id="start-head">
+      <h1 id="start-title">Downfall <span>(Slotter)</span></h1>
+      <button id="start-button" type="button">Start <kbd>Enter</kbd></button>
+    </div>
+    <p>Turn the wheels so that your ten chips fall from the two chutes, wheel by wheel, into the tray. In the standard rules each colour must arrive in the order 1, 2, 3, 4, 5. The far side of the frame carries the other chips, which turn with the same wheels.</p>
+    <div id="start-grid">
+    <div>
+    <fieldset>
+      <legend>Mode (key P)</legend>
+      <div id="mode-options"></div>
+    </fieldset>
     <fieldset>
       <legend>Starting order of the chips (keys 1, 2, 3)</legend>
       <div id="order-options"></div>
-    </fieldset>
-    <fieldset>
-      <legend>Rules</legend>
-      <div id="variant-options"></div>
     </fieldset>
     <fieldset id="geometry-fieldset">
       <legend>Geometry of the wheels (key G)</legend>
       <div id="geometry-options"></div>
     </fieldset>
+    </div>
+    <div>
+    <fieldset id="two-player-fieldset">
+      <legend>Two players</legend>
+      <div id="first-options"><span id="first-label">Who starts:</span></div>
+      <label for="seed-option" class="inline">Seed for the random draw (whole number, empty: a new one each game) <input type="text" inputmode="numeric" id="seed-option" size="10" maxlength="10" autocomplete="off"></label>
+      <label><input type="checkbox" id="three-option"> Three-in-a-row limit: a player may not turn the same wheel in more than three turns in a row</label>
+      <label><input type="checkbox" id="penalty-option"> Classic penalty: the wheel the other player just turned may be turned, but then you miss your next turn</label>
+    </fieldset>
+    <fieldset>
+      <legend>Rules</legend>
+      <div id="variant-options"></div>
+    </fieldset>
     <fieldset>
       <legend>Sound (key M)</legend>
       <label><input type="checkbox" id="sound-option"> Sound: a click per step, a tick when a chip changes wheel. Off unless ticked.</label>
     </fieldset>
-    <button id="start-button" type="button">Start <kbd>Enter</kbd></button>
+    </div>
+    </div>
     <p id="resume-hint" hidden><kbd>Esc</kbd> goes back to the running game.</p>
-    <p class="small">In the game: keys 1 to 5 select a wheel, Left and Right turn it, Enter ends the turn. All keys are listed next to the board.</p>
+    <p class="small">In the game: keys 1 to 5 select a wheel, Left and Right turn it, Enter ends the turn, H lists all keys. With two players both use the same keys: only the player to move can play.</p>
     <p class="small" id="geometry-note-start"></p>
   </div>
 </div>

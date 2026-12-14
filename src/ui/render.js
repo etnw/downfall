@@ -114,10 +114,12 @@ export function createRenderer(svg, { board, sideIndex, chips }) {
   // Wheels.
   const wheelsGroup = el(svg, 'g', { class: 'wheels' }, svg);
   const wheelNodes = layout.wheels.map((w, i) => {
-    const clip = el(svg, 'clipPath', { id: 'wheel-clip-' + w.id }, defs);
+    // The id names the side too: two boards can be in one page.
+    const clipId = 'wheel-clip-s' + (sideIndex + 1) + '-' + w.id;
+    const clip = el(svg, 'clipPath', { id: clipId }, defs);
     el(svg, 'circle', { cx: w.x, cy: w.y, r: w.r }, clip);
     const group = el(svg, 'g', { class: 'wheel' }, wheelsGroup);
-    const clipped = el(svg, 'g', { 'clip-path': 'url(#wheel-clip-' + w.id + ')' }, group);
+    const clipped = el(svg, 'g', { 'clip-path': 'url(#' + clipId + ')' }, group);
     const rot = el(svg, 'g', {}, clipped);
     el(svg, 'circle', { cx: w.x, cy: w.y, r: w.r, class: 'wheel-disc' }, rot);
     // A ring of small dots makes the rotation visible on every wheel.
