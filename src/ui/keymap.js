@@ -1,0 +1,49 @@
+// Keyboard: which key does what. Pure, no DOM access.
+
+// Shown on screen, in this order. Hints with a flag also show its state (on or off).
+export const KEY_HINTS = [
+  { keys: '1 to 5', text: 'select a wheel' },
+  { keys: 'Left / Right', text: 'turn it one step (Right: clockwise)' },
+  { keys: 'Enter', text: 'end the turn' },
+  { keys: 'Z', text: 'undo, back to the start (or Ctrl+Z, Cmd+Z)' },
+  { keys: 'Shift+Z', text: 'redo (or Ctrl+Y)' },
+  { keys: 'R', text: 'restart with the same settings' },
+  { keys: 'N or Esc', text: 'start screen' },
+  { keys: 'M', text: 'sound', flag: 'sound' },
+  { keys: 'F', text: 'fast mode, no animation', flag: 'fast' },
+  { keys: 'D', text: 'debug, show contact points', flag: 'debug' },
+];
+
+// Translate a key press into an action, or null when the key means nothing.
+// event: { key, shiftKey, ctrlKey, metaKey, altKey } as in a DOM keydown event.
+// Actions: { type: 'select', wheel }, { type: 'turn', direction }, { type: 'end' },
+// { type: 'undo' }, { type: 'redo' }, { type: 'restart' }, { type: 'menu' },
+// { type: 'mute' }, { type: 'fast' }, { type: 'debug' }.
+export function keyToAction(event, wheelCount = 5) {
+  if (!event || typeof event.key !== 'string' || event.altKey) return null;
+  const key = event.key;
+  const lower = key.toLowerCase();
+  const command = Boolean(event.ctrlKey || event.metaKey);
+
+  if (command) {
+    // Only the usual undo and redo shortcuts. Everything else stays with the browser.
+    if (lower === 'z') return { type: event.shiftKey ? 'redo' : 'undo' };
+    if (lower === 'y') return { type: 'redo' };
+    return null;
+  }
+  if (/^[1-9]$/.test(key)) {
+    const wheel = Number(key);
+    return wheel <= wheelCount ? { type: 'select', wheel } : null;
+  }
+  if (key === 'ArrowLeft') return { type: 'turn', direction: 'left' };
+  if (key === 'ArrowRight') return { type: 'turn', direction: 'right' };
+  if (key === 'Enter') return { type: 'end' };
+  if (key === 'Escape') return { type: 'menu' };
+  if (lower === 'z') return { type: event.shiftKey ? 'redo' : 'undo' };
+  if (lower === 'r') return { type: 'restart' };
+  if (lower === 'n') return { type: 'menu' };
+  if (lower === 'm') return { type: 'mute' };
+  if (lower === 'f') return { type: 'fast' };
+  if (lower === 'd') return { type: 'debug' };
+  return null;
+}
