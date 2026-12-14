@@ -62,17 +62,18 @@ test('key steps come from the geometry: here 15 degrees for wheels 1 to 4, 12 fo
   }
 });
 
-test('shipped presets: one key press turns wheels 1 to 4 by 10 degrees and wheel 5 by 9', () => {
+// Was 10 degrees for wheels 1 to 4 and 9 for wheel 5: the owner asked for finer steps.
+test('shipped presets: one key press turns every wheel by 6 degrees', () => {
   const { file } = loadGeometryFile();
   for (const [name, preset] of Object.entries(file.presets)) {
     const game = createGame({ geometry: preset, geometryName: name, mode: 'solo' });
     assert.deepEqual(game.geometryWarnings, [], name);
-    for (const [wheel, step] of [[1, 10], [2, 10], [3, 10], [4, 10], [5, 9]]) {
+    for (const [wheel, step] of [[1, 6], [2, 6], [3, 6], [4, 6], [5, 6]]) {
       game.selectWheel(wheel);
       const r = game.turn('right');
       assert.equal(ofType(r.events, 'wheel_rotated').length, step, name + ' wheel ' + wheel);
       assert.equal(game.getState().wheels[wheel - 1], step);
-      // A whole number of steps per slot pitch: 36, 12, 18, 9 and 8.
+      // A whole number of steps per slot pitch: 60, 20, 30, 15 and 12.
       assert.equal((360 / preset.wheels[wheel - 1].slotCount) % step, 0);
       game.endTurn();
     }

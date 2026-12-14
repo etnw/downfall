@@ -43,8 +43,9 @@ test('best_estimate is marked as an estimate and has the planned wheel data', ()
   assert.equal(name, 'best_estimate');
   assert.equal(preset.status, 'estimate');
   assert.deepEqual(preset.wheels.map((w) => w.slotCount), [1, 3, 2, 4, 5]);
-  // Was 15, 15, 15, 15, 12: the owner asked for finer steps. 9 for wheel 5 because its pitch is 72.
-  assert.deepEqual(preset.wheels.map((w) => w.keyStep), [10, 10, 10, 10, 9]);
+  // Was 15, 15, 15, 15, 12, then 10, 10, 10, 10, 9: the owner asked for finer steps twice.
+  // 6 divides every slot pitch (360, 120, 180, 90, 72), so all wheels have the same step.
+  assert.deepEqual(preset.wheels.map((w) => w.keyStep), [6, 6, 6, 6, 6]);
   assert.deepEqual(preset.links, [[1, 2], [2, 3], [2, 4], [3, 4], [3, 5], [4, 5]]);
   assert.equal(preset.chuteAngles.left, 300); // about 10 o'clock
   assert.equal(preset.chuteAngles.right, 60); // about 2 o'clock
@@ -85,8 +86,9 @@ test('diagram_3 holds the numbers measured on the rule sheet drawing', () => {
   assert.deepEqual(preset.wheels.map((w) => w.startAngle), [145, 103.3, 90, 85.3, 50.2]);
   assert.deepEqual(preset.wheels.map((w) => w.arrowAngle), [358.8, 46.3, 315.2, 51.2, 313.4]);
   assert.deepEqual(preset.wheels.map((w) => w.slotInner), [0.37, 0.5, 0.4, 0.55, 0.59]);
-  // Was 15, 15, 15, 15, 12: the owner asked for finer steps. 9 for wheel 5 because its pitch is 72.
-  assert.deepEqual(preset.wheels.map((w) => w.keyStep), [10, 10, 10, 10, 9]);
+  // Was 15, 15, 15, 15, 12, then 10, 10, 10, 10, 9: the owner asked for finer steps twice.
+  // 6 divides every slot pitch (360, 120, 180, 90, 72), so all wheels have the same step.
+  assert.deepEqual(preset.wheels.map((w) => w.keyStep), [6, 6, 6, 6, 6]);
   assert.equal(preset.slotWidth, 15.5);
   assert.equal(preset.hubRadius, 10.4);
   // Unknown placeholders, the same as in best_estimate: half a slot pitch.
