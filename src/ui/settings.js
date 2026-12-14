@@ -9,7 +9,7 @@ import { makeRng } from '../engine/rng.js';
 export const MODE_LIST = [
   { id: 'solo', label: 'Solo practice', built: true },
   { id: 'side_by_side', label: 'Two players, side by side (both sides visible)', built: true },
-  { id: 'hot_seat', label: 'Two players, one side hidden (hot seat)', built: false },
+  { id: 'hot_seat', label: 'Two players, one hidden (hot seat: only the side of the player to move is shown)', built: true },
   { id: 'computer', label: 'One player against the computer', built: false },
 ];
 
@@ -41,8 +41,10 @@ const ORDER_ALIASES = {
 
 export function defaultSettings() {
   return {
-    // 'solo' or 'side_by_side' (see MODE_LIST).
+    // 'solo', 'side_by_side' or 'hot_seat' (see MODE_LIST).
     mode: 'solo',
+    // Hot seat only: undo through the whole game, which shows hidden information.
+    analysis: false,
     // Two players only: who starts (1, 2 or 'random') and the optional rules.
     firstPlayer: 1,
     threeInARowLimit: false,
@@ -74,7 +76,8 @@ function flag(value) {
 //   variant  standard, beginner or random
 //   chuteA   left or right (third starting order only)
 //   seed     whole number (random variant, random starting player)
-//   mode     solo or side_by_side (modes that are not built are ignored)
+//   mode     solo, side_by_side or hot_seat (modes that are not built are ignored)
+//   analysis hot seat, 1: full undo (analysis, reveals hidden information)
 //   first    two players: 1, 2 or random (who starts)
 //   three    two players, 1: three-in-a-row limit on
 //   penalty  two players, 1: classic penalty on
@@ -102,6 +105,7 @@ export function parseQuery(search) {
   if (params.get('first') === 'random') settings.firstPlayer = 'random';
   if (params.has('three')) settings.threeInARowLimit = flag(params.get('three'));
   if (params.has('penalty')) settings.classicPenalty = flag(params.get('penalty'));
+  if (params.has('analysis')) settings.analysis = flag(params.get('analysis'));
   if (params.has('start')) settings.autoStart = flag(params.get('start'));
   if (params.has('fast')) settings.fast = flag(params.get('fast'));
   if (params.has('debug')) settings.debug = flag(params.get('debug'));
@@ -143,7 +147,7 @@ export function geometryNote(name, preset) {
 // True when starting a game with these settings draws something at random
 // that is not the loading order: the page then picks a seed when none is set.
 export function needsStartSeed(settings) {
-  return settings.mode === 'side_by_side' && settings.firstPlayer === 'random';
+  return settings.mode !== 'solo' && settings.firstPlayer === 'random';
 }
 
 // The player who starts: 1, 2, or drawn from the seed for 'random'. The same
@@ -181,8 +185,10 @@ export function setupText(settings, firstPlayer) {
   const order = settings.variant === 'random' ? 'random' : settings.startingOrder;
   if (settings.mode === 'solo') return 'Solo practice, ' + settings.variant + ' rules, order ' + order;
   const start = 'player ' + firstPlayer + ' starts' + (settings.firstPlayer === 'random' ? ' (drawn at random, seed ' + settings.seed + ')' : '');
-  return 'Two players side by side, ' + settings.variant + ' rules, order ' + order + ', ' + start
-    + ', three-in-a-row limit ' + (settings.threeInARowLimit ? 'on' : 'off') + ', classic penalty ' + (settings.classicPenalty ? 'on' : 'off');
+  const hot = settings.mode === 'hot_seat';
+  return (hot ? 'Two players, one hidden, ' : 'Two players side by side, ') + settings.variant + ' rules, order ' + order + ', ' + start
+    + ', three-in-a-row limit ' + (settings.threeInARowLimit ? 'on' : 'off') + ', classic penalty ' + (settings.classicPenalty ? 'on' : 'off')
+    + (hot ? ', full undo (analysis) ' + (settings.analysis ? 'on' : 'off') : '');
 }
 
 // Minutes and seconds, for the timer.

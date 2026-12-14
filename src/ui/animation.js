@@ -55,13 +55,16 @@ export function applyEvent(view, event) {
 // side by side: [1, 2]). Then every chip move is shown, and the end of the
 // game has one sound: the win tune for a finished game, the lose tune for a
 // chip out of order.
+// With farTick true (the mode with a hidden side) every chip event of the
+// other side sounds the same: a tick when it happens, also for the tray, so
+// that the sound does not tell where the chip went.
 // Steps:
 //   { kind: 'rotate', wheel, delta, toAngle, duration, cue }  sub-steps merged
 //   { kind: 'move', event, visible, duration, cue, cueAt }     a chip changes place
 //   { kind: 'event', event, cue }                              everything else
 // cue is a sound name or null: 'click', 'tick', 'tray', 'win', 'lose'.
 // With keyStep true the first rotation carries the click of the key step.
-export function buildSteps(events, { viewSide = 1, viewSides = null, timing = DEFAULT_TIMING, keyStep = false } = {}) {
+export function buildSteps(events, { viewSide = 1, viewSides = null, timing = DEFAULT_TIMING, keyStep = false, farTick = false } = {}) {
   const sides = viewSides || [viewSide];
   const both = sides.length > 1;
   const steps = [];
@@ -86,7 +89,7 @@ export function buildSteps(events, { viewSide = 1, viewSides = null, timing = DE
       }
     } else if (event.type === 'chip_moved') {
       const visible = sides.includes(event.side);
-      const toTray = event.to.type === 'tray';
+      const toTray = event.to.type === 'tray' && (visible || !farTick);
       steps.push({
         kind: 'move',
         event,
@@ -113,7 +116,7 @@ export function buildSteps(events, { viewSide = 1, viewSides = null, timing = DE
 
 // Plays steps against a view. Time is passed in by the caller (advance), so
 // this runs the same in a browser and in a test.
-// hooks: onCue(name) for sounds, onEvent(event) when an event has been shown.
+// hooks: onCue(name) for sounds, onEvent(event, step) when an event has been shown.
 export class Animator {
   constructor(view, { timing = DEFAULT_TIMING, onCue = null, onEvent = null } = {}) {
     this.view = view;
@@ -219,10 +222,10 @@ export class Animator {
       this.view.transit = null;
       applyEvent(this.view, step.event);
       if (step.cueAt === 'end') this._cue(step.cue);
-      if (this.onEvent) this.onEvent(step.event);
+      if (this.onEvent) this.onEvent(step.event, step);
       return;
     }
     this._cue(step.cue);
-    if (this.onEvent) this.onEvent(step.event);
+    if (this.onEvent) this.onEvent(step.event, step);
   }
 }

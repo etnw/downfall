@@ -1,9 +1,11 @@
 // One board on the page: the side of one player with its title strip.
 // Made once per side and reused for every game. Needs a DOM.
 //
-// A board has a visible flag. While it is false the picture is not drawn and
-// a cover is shown in its place. Side by side both boards stay visible; the
-// flag is here for the later mode with a hidden side.
+// A board has a visible flag. While it is false the picture does not exist:
+// the drawing, the sample chips and the tray count are taken out of the page,
+// not just hidden by a style, and a cover text stands in their place. Side by
+// side both boards stay visible. The mode with a hidden side switches the
+// board of the player who is not looking off, and takes it out of the page.
 
 import { CHIPS_PER_PLAYER } from '../engine/setup.js';
 import { createRenderer, drawChip, CHIP_STYLES } from './render.js';
@@ -13,7 +15,9 @@ import { createRenderer, drawChip, CHIP_STYLES } from './render.js';
 const NARROW_BOARD = 400;
 const TINY_BOARD = 250;
 
-export function createBoardView({ document, player }) {
+// svgNamespace: the namespace of an svg element of the page. Without it the
+// HTML parser is asked to make the svg element.
+export function createBoardView({ document, player, svgNamespace = null }) {
   const sideIndex = player - 1;
   const make = (name, className, parent) => {
     const node = document.createElement(name);
@@ -34,8 +38,13 @@ export function createBoardView({ document, player }) {
   const trayCount = make('span', '', tray);
   const badge = make('span', 'board-badge', header);
   const body = make('div', 'board-body', element);
-  // The HTML parser makes the svg element, so no namespace address is written out.
-  body.innerHTML = '<svg class="board-svg"></svg>';
+  // No namespace address is written out: it comes from the page, or the HTML
+  // parser makes the svg element.
+  if (svgNamespace) {
+    body.appendChild(document.createElementNS(svgNamespace, 'svg')).setAttribute('class', 'board-svg');
+  } else {
+    body.innerHTML = '<svg class="board-svg"></svg>';
+  }
   const svg = body.firstChild;
   const SVG_NS = svg.namespaceURI;
   svg.setAttribute('role', 'img');
@@ -45,6 +54,7 @@ export function createBoardView({ document, player }) {
   cover.hidden = true;
 
   let renderer = null;
+  let game = null;
   let visible = true;
   let narrow = false;
   let tiny = false;
@@ -73,6 +83,26 @@ export function createBoardView({ document, player }) {
     }
   }
 
+  const empty = (node) => {
+    while (node.firstChild) node.removeChild(node.firstChild);
+  };
+
+  // Draw the fixed parts of this side, or take everything away.
+  function rebuild() {
+    if (visible && game) {
+      renderer = createRenderer(svg, { board: game.board, sideIndex, chips: game.chips });
+      const box = renderer.layout.viewBox;
+      aspect = box.width / box.height;
+      buildLegend(game.chips);
+    } else {
+      renderer = null;
+      empty(svg);
+      empty(legend);
+    }
+    shown.tray = null;
+    setText(trayCount, 'tray', visible ? '' : 'hidden');
+  }
+
   return {
     element,
     player,
@@ -84,17 +114,17 @@ export function createBoardView({ document, player }) {
       return aspect;
     },
     // A new game: draw the fixed parts of this side.
-    setGame(game) {
-      renderer = createRenderer(svg, { board: game.board, sideIndex, chips: game.chips });
-      const box = renderer.layout.viewBox;
-      aspect = box.width / box.height;
-      buildLegend(game.chips);
+    setGame(newGame) {
+      game = newGame;
+      rebuild();
     },
-    // Show or hide the whole side.
+    // Show or hide the whole side. Hidden means gone: no chip, no sample
+    // chip and no tray count of this side is left in the page.
     setVisible(flag) {
+      if (visible === Boolean(flag)) return;
       visible = Boolean(flag);
-      svg.style.visibility = visible ? 'visible' : 'hidden';
       cover.hidden = visible;
+      rebuild();
     },
     // Position inside the stage, in pixels.
     setRect(rect) {
