@@ -67,11 +67,14 @@ export function rotationText(net, total) {
 
 // Tells one player what happens, event by event. chips is the engine's chip
 // table: only chips of the viewer are ever looked up.
+// options (against the computer): otherName is what the other player is
+// called in a line ("the computer") and penaltyLine(event) the words for the
+// classic penalty. Without them the lines say "player N".
 // describe(event) returns null or { log, message, far }:
 //   log      a line for the log of this player
 //   message  true when the line is also worth the message line
 //   far      true for a chip event of the other side (the tick is its sound)
-export function createNarrator(viewer, chips) {
+export function createNarrator(viewer, chips, { otherName = null, penaltyLine = null } = {}) {
   let net = 0;
   let total = 0;
   const name = (id) => {
@@ -80,7 +83,7 @@ export function createNarrator(viewer, chips) {
     if (!chip || chip.owner !== viewer) return 'chip';
     return CHIP_STYLES[chip.colour].name + ' ' + chip.number;
   };
-  const who = (player) => (player === viewer ? 'you' : 'player ' + player);
+  const who = (player) => (player === viewer ? 'you' : otherName || 'player ' + player);
 
   function describe(event) {
     const seen = redactEvent(event, viewer);
@@ -112,9 +115,9 @@ export function createNarrator(viewer, chips) {
         total = 0;
         return null;
       case 'penalty':
-        return { log: penaltyText(seen), message: true, far: false };
+        return { log: penaltyLine ? penaltyLine(seen) : penaltyText(seen), message: true, far: false };
       case 'turn_skipped':
-        return { log: penaltyText(seen, seen.player === 1 ? 2 : 1), message: true, far: false };
+        return { log: penaltyLine ? penaltyLine(seen) : penaltyText(seen, seen.player === 1 ? 2 : 1), message: true, far: false };
       default:
         return null;
     }
@@ -124,8 +127,8 @@ export function createNarrator(viewer, chips) {
 }
 
 // All lines for one player from a list of engine events, in order.
-export function describeEvents(events, viewer, chips) {
-  const narrator = createNarrator(viewer, chips);
+export function describeEvents(events, viewer, chips, options) {
+  const narrator = createNarrator(viewer, chips, options);
   const lines = [];
   for (const event of events) {
     const line = narrator.describe(event);

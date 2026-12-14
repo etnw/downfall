@@ -68,7 +68,9 @@ test('hot seat settings: the mode is built, comes from the address and starts a 
   // The mode was listed as not built before phase 5.
   assert.equal(MODE_LIST.find((m) => m.id === 'hot_seat').built, true);
   assert.ok(/one hidden/.test(MODE_LIST.find((m) => m.id === 'hot_seat').label));
-  assert.equal(MODE_LIST.find((m) => m.id === 'computer').built, false);
+  // Changed with phase 6: the computer opponent is built too, under the id
+  // vs_computer (it was 'computer', listed as not built).
+  assert.equal(MODE_LIST.find((m) => m.id === 'vs_computer').built, true);
   const s = parseQuery('?mode=hot_seat&first=2&three=1&penalty=1&order=54321');
   assert.equal(s.mode, 'hot_seat');
   const { name, preset } = loadPreset();

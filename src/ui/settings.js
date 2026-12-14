@@ -3,6 +3,8 @@
 
 import { STARTING_ORDERS, DEFAULT_STARTING_ORDER, VARIANTS } from '../engine/setup.js';
 import { makeRng } from '../engine/rng.js';
+import { LEVELS, isBuilt } from '../ai/index.js';
+import { COMPUTER_VIEWS } from './versus.js';
 
 // The modes of the plan, in the order of the start screen. Only the built
 // ones can be chosen.
@@ -10,7 +12,7 @@ export const MODE_LIST = [
   { id: 'solo', label: 'Solo practice', built: true },
   { id: 'side_by_side', label: 'Two players, side by side (both sides visible)', built: true },
   { id: 'hot_seat', label: 'Two players, one hidden (hot seat: only the side of the player to move is shown)', built: true },
-  { id: 'computer', label: 'One player against the computer', built: false },
+  { id: 'vs_computer', label: 'One player against the computer (hidden or both sides visible)', built: true },
 ];
 
 // Who starts a two-player game.
@@ -41,10 +43,16 @@ const ORDER_ALIASES = {
 
 export function defaultSettings() {
   return {
-    // 'solo', 'side_by_side' or 'hot_seat' (see MODE_LIST).
+    // 'solo', 'side_by_side', 'hot_seat' or 'vs_computer' (see MODE_LIST).
     mode: 'solo',
-    // Hot seat only: undo through the whole game, which shows hidden information.
+    // Hot seat, and the hidden view against the computer: undo through the
+    // whole game, which shows hidden information.
     analysis: false,
+    // Against the computer: the seat of the human (1 or 2), the level (see
+    // ai/index.js) and the view ('hidden' or 'both').
+    seat: 1,
+    level: 'easy',
+    computerView: 'hidden',
     // Two players only: who starts (1, 2 or 'random') and the optional rules.
     firstPlayer: 1,
     threeInARowLimit: false,
@@ -76,8 +84,11 @@ function flag(value) {
 //   variant  standard, beginner or random
 //   chuteA   left or right (third starting order only)
 //   seed     whole number (random variant, random starting player)
-//   mode     solo, side_by_side or hot_seat (modes that are not built are ignored)
-//   analysis hot seat, 1: full undo (analysis, reveals hidden information)
+//   mode     solo, side_by_side, hot_seat or vs_computer (modes that are not built are ignored)
+//   seat     against the computer: 1 or 2, the player the human plays
+//   level    against the computer: easy, medium or hard (levels that are not built are ignored)
+//   view     against the computer: hidden (own side only) or both (side by side)
+//   analysis hot seat and hidden view, 1: full undo (analysis, reveals hidden information)
 //   first    two players: 1, 2 or random (who starts)
 //   three    two players, 1: three-in-a-row limit on
 //   penalty  two players, 1: classic penalty on
@@ -101,6 +112,9 @@ export function parseQuery(search) {
   if (params.has('geometry') && /^[\w-]+$/.test(params.get('geometry'))) settings.geometry = params.get('geometry');
   if (params.get('dev') === 'two_player') settings.mode = 'side_by_side';
   if (params.has('mode') && MODE_LIST.some((m) => m.built && m.id === params.get('mode'))) settings.mode = params.get('mode');
+  if (params.get('seat') === '1' || params.get('seat') === '2') settings.seat = Number(params.get('seat'));
+  if (params.has('level') && isBuilt(params.get('level'))) settings.level = params.get('level');
+  if (params.has('view') && COMPUTER_VIEWS.includes(params.get('view'))) settings.computerView = params.get('view');
   if (params.get('first') === '1' || params.get('first') === '2') settings.firstPlayer = Number(params.get('first'));
   if (params.get('first') === 'random') settings.firstPlayer = 'random';
   if (params.has('three')) settings.threeInARowLimit = flag(params.get('three'));
@@ -186,9 +200,17 @@ export function setupText(settings, firstPlayer) {
   if (settings.mode === 'solo') return 'Solo practice, ' + settings.variant + ' rules, order ' + order;
   const start = 'player ' + firstPlayer + ' starts' + (settings.firstPlayer === 'random' ? ' (drawn at random, seed ' + settings.seed + ')' : '');
   const hot = settings.mode === 'hot_seat';
-  return (hot ? 'Two players, one hidden, ' : 'Two players side by side, ') + settings.variant + ' rules, order ' + order + ', ' + start
+  const computer = settings.mode === 'vs_computer';
+  const hidden = hot || (computer && settings.computerView === 'hidden');
+  let mode = hot ? 'Two players, one hidden, ' : 'Two players side by side, ';
+  if (computer) {
+    const level = LEVELS.find((l) => l.id === settings.level);
+    mode = 'Against the computer (level ' + (level ? level.id : settings.level) + '), you are player ' + settings.seat + ', '
+      + (hidden ? 'hidden view' : 'both sides visible') + ', ';
+  }
+  return mode + settings.variant + ' rules, order ' + order + ', ' + start
     + ', three-in-a-row limit ' + (settings.threeInARowLimit ? 'on' : 'off') + ', classic penalty ' + (settings.classicPenalty ? 'on' : 'off')
-    + (hot ? ', full undo (analysis) ' + (settings.analysis ? 'on' : 'off') : '');
+    + (hidden ? ', full undo (analysis) ' + (settings.analysis ? 'on' : 'off') : '');
 }
 
 // Minutes and seconds, for the timer.

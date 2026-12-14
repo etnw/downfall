@@ -251,11 +251,15 @@ test('settings: the mode comes from the query string, modes that are not built a
   // Changed with phase 5: hot_seat (two players, one hidden) is built now and
   // is accepted. Before, it was ignored like the computer opponent still is.
   assert.equal(parseQuery('?mode=hot_seat').mode, 'hot_seat');
+  // Changed with phase 6: the computer opponent is built, under the id
+  // vs_computer. Its earlier id 'computer' is not a mode any more. Every
+  // listed mode is built now, so only unknown names are left to ignore.
+  assert.equal(parseQuery('?mode=vs_computer').mode, 'vs_computer');
   for (const mode of ['computer', 'two_player', 'nonsense', '']) {
     assert.equal(parseQuery('?mode=' + mode).mode, 'solo', mode);
   }
-  assert.deepEqual(MODE_LIST.map((m) => m.id), ['solo', 'side_by_side', 'hot_seat', 'computer']);
-  assert.deepEqual(MODE_LIST.filter((m) => m.built).map((m) => m.id), ['solo', 'side_by_side', 'hot_seat']);
+  assert.deepEqual(MODE_LIST.map((m) => m.id), ['solo', 'side_by_side', 'hot_seat', 'vs_computer']);
+  assert.deepEqual(MODE_LIST.filter((m) => m.built).map((m) => m.id), ['solo', 'side_by_side', 'hot_seat', 'vs_computer']);
   for (const m of MODE_LIST) assert.ok(m.label);
 });
 

@@ -113,6 +113,11 @@ export function createBoardView({ document, player, svgNamespace = null }) {
     get aspect() {
       return aspect;
     },
+    // The name in the title strip: "Player 1", or "You (player 1)" and
+    // "Computer (player 2)" against the computer.
+    setTitle(text) {
+      setText(title, 'title', text);
+    },
     // A new game: draw the fixed parts of this side.
     setGame(newGame) {
       game = newGame;

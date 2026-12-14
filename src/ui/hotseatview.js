@@ -192,11 +192,13 @@ export function createHotSeatScreen({ document, boards, keyHints = [] }) {
     //   status  { player, turn, tray, wheel, locked } from hotStatus, time added
     //   message the message line, lines the log of the player who is looking
     //   result  { winner, title, reason } when the game is over
-    draw({ view, ui, status, message: text, lines, result: over }) {
+    //   waiting against the computer: true while the computer moves. The
+    //           board then carries the badge "waiting" and the banner its own class.
+    draw({ view, ui, status, message: text, lines, result: over, waiting = false }) {
       if (phase !== 'board' && phase !== 'reveal') return;
       layout();
       if (phase === 'board') {
-        boards[viewer - 1].draw(view, { ...ui, banner: null }, { active: true, over: false, badge: 'to move' });
+        boards[viewer - 1].draw(view, { ...ui, banner: null }, { active: !waiting, over: false, badge: waiting ? 'waiting' : 'to move' });
         put('banner', banner, status.player);
         put('tray', fields.tray, status.tray);
       } else {
@@ -208,7 +210,7 @@ export function createHotSeatScreen({ document, boards, keyHints = [] }) {
         put('resultTitle', resultTitle, over ? over.title : '');
         put('resultReason', resultReason, over ? over.reason.charAt(0).toUpperCase() + over.reason.slice(1) + '.' : '');
       }
-      const bannerClass = phase === 'reveal' ? 'over' : 'p' + viewer;
+      const bannerClass = phase === 'reveal' ? 'over' : waiting ? 'busy' : 'p' + viewer;
       if (last.bannerClass !== bannerClass) {
         last.bannerClass = bannerClass;
         banner.className = bannerClass;
