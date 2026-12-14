@@ -1,7 +1,7 @@
 {
   "name": "downfall",
   "version": "0.1.0",
-  "description": "Computer version of the two-sided board game Downfall (Slotter). Engine plus a single-file game: solo practice, two players side by side, and two players with a hidden side.",
+  "description": "Computer version of the two-sided board game Downfall (Slotter). Engine plus a single-file game: solo practice, two players side by side, two players with a hidden side, and one player against the computer.",
   "private": true,
   "type": "module",
   "engines": {

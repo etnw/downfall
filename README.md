@@ -2,7 +2,7 @@
 
 A computer version of the 1970s two-sided Milton Bradley board game Downfall (German: Slotter).
 
-Status: the engine (phase 1), a playable solo game in one HTML file (phase 2, with the build-time geometry of phase 2b and the solo mode of phase 3) the mode for two players side by side (phase 4) and the mode for two players with a hidden side (phase 5, hot seat) are built. The computer opponent is not built yet, see "Not built yet".
+Status: the engine (phase 1), a playable solo game in one HTML file (phase 2, with the build-time geometry of phase 2b and the solo mode of phase 3) the mode for two players side by side (phase 4), the mode for two players with a hidden side (phase 5, hot seat) and the mode for one player against the computer (phase 6) are built, with the three computer levels Easy, Medium and Hard.
 
 Plan and rules research: [261214v15_downfall-rules-and-plan.md](261214v15_downfall-rules-and-plan.md). Earlier versions are in `_archive/`.
 
@@ -18,7 +18,7 @@ npm run build
 
 This writes `dist/downfall.html` (not kept in git). Open that file in a browser, for example by double click. It is one self-contained page: engine, interface, styles, sound and both geometry presets are inside, and it loads nothing else, so it runs offline.
 
-The start screen offers the mode. "Solo practice", "Two players, side by side" and "Two players, one hidden" are built. "One player against the computer" is listed, greyed out and labelled "not built yet".
+The start screen offers the mode: "Solo practice", "Two players, side by side", "Two players, one hidden" and "One player against the computer". All four are built.
 
 In solo practice you play your side of the frame with two chutes of five chips each. The far side carries hidden chips with their own two chutes. They are not drawn and cannot make you lose, but they turn with your wheels and, with the sound switched on, you hear them change wheels. On the start screen you choose the starting order (1-2-3-4-5, 5-4-3-2-1, or 5-5-3-3-1 and 4-4-2-2-1 with alternating colours) and the rules (standard, beginner, random loading order).
 
@@ -70,6 +70,65 @@ Analysis mode ("Allow full undo (analysis, reveals hidden information)" on the s
 
 Limits of the mode: it hides what is on the screen. It cannot stop the other player from looking, and the browser console still gives access to the whole game.
 
+### One player against the computer
+
+Tick "One player against the computer" on the start screen (key P steps through the modes) and press Enter, or open `downfall.html?mode=vs_computer`. Add `&start=1` to skip the start screen. One person sits at the keyboard and plays one side. The computer plays the other side and answers every turn.
+
+Options on the start screen, in the box "Against the computer":
+
+- You play: player 1 or player 2 (`seat=1` or `seat=2`). Player 1 has blue and yellow, player 2 green and white.
+- Computer level: Easy, Medium or Hard (`level=easy`, `level=medium`, `level=hard`). Easy is the default.
+- View (`view=hidden` or `view=both`), see below. Hidden is the default.
+- The box "Two sides" holds the options shared with two players: who starts (player 1, player 2, or random with a seed), the three-in-a-row limit, the classic penalty and "Allow full undo". Starting order, rules, geometry preset and sound are as in the other modes.
+
+The levels and what each one knows:
+
+| Level | How it plays | What it knows |
+|---|---|---|
+| Easy ("sequential") | Brings one chip at a time down the board: the lowest chip first, one wheel down per hop (the receiving wheel is turned until a free slot is at the contact point, then the giving wheel). It does not plan a second chip. It makes no step that puts an own chip into the tray out of order while a safe step exists, and it does not itself bring a chip into wheel 5 before that chip is due. When no chip can move it makes a small waiting move. | Its own side only: its chips, the wheel angles, which wheel was turned last. The human's chips are not passed to it. |
+| Medium ("pipeline") | Tries every legal wheel, both directions, from one key step to a full turn, and takes the option with the best progress of all its chips: a score per hop made, a bonus for every chip whose way down is open after the turn (so it fills a second slot while a first chip drops), a penalty for an own chip in wheel 5 that is not due. The best six options get a second own turn searched, as if the other player did nothing. It never takes an option that puts an own chip into the tray out of order while another exists. | Its own side only, as Easy. |
+| Hard ("hunter") | Like Medium, and it scores what a turn does to your chips: a turn that makes one of your chips reach the tray out of order wins and is taken, every hop it gives your chips costs, and a chip of yours left exposed in wheel 5 counts for it. | Both sides. Your side follows from the known starting position and the wheel turns, which are all visible, so the level tracks it exactly, as a player with a perfect memory could. That is the intended information model of Hard, and Hard is the only level that is given your chips. |
+
+Where the levels come from. Medium and Hard are the policies "pipeline" and "hunter" of the measurement lab (`tools/lab/policies.js` on the branch `analysis-lab`, commit 9db18d7), with the lab's default numbers. Their logic was moved into `src/ai/search.js` and runs there on the engine's own physics instead of the lab's fast tables. One turn in ten of Medium and Hard is a random turn that does not lose at once, as in the lab. Easy was written for this page (the lab branch had no committed code when the work began) and is built on the planner of `scripts/solver.js`. It is not the lab's "sequential" policy: the two follow the same idea but choose differently, so lab numbers for "sequential" do not describe this Easy.
+
+Why the own side is enough for Easy and Medium: chips never interact across the two sides. The sides share the wheel angles and nothing else, so a level can simulate its own chips exactly without knowing the chips of the other side. `test/ai.test.js` checks that two games that differ only in the human's chips get the same choices from Easy and from Medium.
+
+The computer follows the rules of the game: it never picks the wheel the human just turned (but for the wheel 5 exception), respects the three-in-a-row limit when it is on, and never takes the classic penalty. Its choice depends on the position and a seed only: the seed of the game when one is set, else one drawn at the start and shown in the key list overlay ("computer seed").
+
+The turn flow:
+
+- You play with the usual keys. After your Enter the banner says "Computer is moving". The computer waits about 0.6 seconds, then selects its wheel and turns it one key step at a time with the normal animation, then ends its turn. Its actions go through the engine like yours, so the log, undo and replay do not tell the two players apart.
+- While the computer moves, the keys of the game (1 to 5, arrows, Enter, undo, redo) do nothing and a message says so. H, M, F, D, R and N work. The computer waits while the key list or the start screen is open. In fast mode (F) the pause is short and the whole turn is made at once.
+- When the computer starts, it moves right after the game starts. With the classic penalty, when you miss a turn the computer moves again.
+- The indicator is the banner text "Computer is moving" with a dashed border and the badge "waiting" on your board, not a colour alone.
+
+The two views:
+
+- Hidden: only your side is shown, as large as the window allows, with the status column of the mode with a hidden side. There is no cover, because only one person looks. Everything you are told follows from what you could see or hear across the real game: "the computer turned wheel 3 by 24 degrees clockwise (as you see it)", and for its chips only "a chip on the far side changed wheels" (a tick with the sound on). The computer's chips and tray are not in the page: removed, not hidden. While the computer moves, the wheel it picked is not marked: you see it turn. When the game is over both sides are shown next to each other.
+- Both sides visible: the side by side layout, your board titled "You" and the other one "Computer". All events are told with names, for example "the computer: green 1 from the left chute to wheel 1".
+- The result says who won and why, for example "The computer wins: your blue chip 3 reached the tray before blue chip 2" or "You win: all 10 of your chips are in the tray, in order".
+
+Undo against the computer:
+
+- Z inside your running turn takes back that turn so far (first a mere selection), as in the other modes. Z at the start of your turn takes back the computer's reply together with your turn before it, so you are never left in the middle of a turn of the computer. When only the computer has moved (it started), there is nothing to take back.
+- Shift+Z takes back one single action, inside your running turn only.
+- Y and Shift+Y redo your actions as before. After Y the computer replies again. The reply is the same as before: it is taken from the redo list when it is still there, and chosen again otherwise, and the choice depends on the position and the seed only.
+- Hidden view: once the game is over and both sides were shown there is no undo, unless "Allow full undo" (`analysis=1`) is on. The page then carries the note "Analysis mode: hidden information may be revealed (full undo is on)." With both sides visible a finished game can always be stepped back.
+- While the game runs, Z in the hidden view can take back a turn in which you heard chips of the far side. The real game has no take-backs.
+
+Limits: the hidden view hides what is on the screen, and the browser console still gives access to the whole game. In a scripted game Easy was held up by a human who turned wheel 1 every turn, because that wheel then stays locked for the computer (the three-in-a-row limit stops that). The same lock holds for the other levels, which was not tried. Medium and Hard take about 50 milliseconds to choose a turn on the machine this was built on, Easy a few.
+
+How strong the levels are was only measured in a few headless games between them (both presets, sides and starter swapped, cap 600 to 800 turns, no game stalled). These are small samples, not a rating:
+
+| Pairing | Order 1-2-3-4-5 | Orders 5-4-3-2-1 and 5-5-3-3-1/4-4-2-2-1 |
+|---|---|---|
+| Easy against Easy, 20 and 40 games | all ended with a full tray, longest 199 turns | most ended with a chip out of order, longest 394 turns |
+| Medium against Easy, 12 and 24 games | Medium won 11 of 12 | Medium won 5 of 24 |
+| Hard against Easy, 8 and 16 games | Hard won 6 of 8 | Hard won 11 of 16 |
+| Hard against Medium, 8 and 16 games | Hard won 4 of 8 | Hard won 14 of 16 |
+
+With the two orders that start with high numbers a game is mostly decided by a chip that reaches the tray out of order. Easy and Medium do not see the other side, so their turns carry chips of the other player into the tray by accident, and in these games that hurt Medium more often than Easy. So Medium is not reliably stronger than Easy with these orders.
+
 ### Keys
 
 | Key | Action |
@@ -89,7 +148,7 @@ Limits of the mode: it hides what is on the screen. It cannot stop the other pla
 | H, ? | Show or hide the key list. While it is open the game takes no other key. Esc closes it too. |
 | Space | Two players, one hidden: take the cover away |
 
-The keys are the same in all modes. With two players they act for the player to move. With one side hidden, undo stays inside the running turn unless analysis mode is on.
+The keys are the same in all modes. With two players they act for the player to move. With one side hidden, undo stays inside the running turn unless analysis mode is on. Against the computer the keys of the game work while it is your move, and Z and Shift+Z work as described under "One player against the computer".
 
 On the start screen: P picks the next mode that is built, 1, 2, 3 pick the starting order, G picks the next geometry preset, M ticks or unticks the "Sound" checkbox (unticked by default), Tab and the arrow keys move between the options, Enter starts.
 
@@ -99,15 +158,18 @@ Add them after the file name, for example `downfall.html?order=54321&start=1`.
 
 | Option | Meaning |
 |---|---|
-| `mode` | `solo` (default), `side_by_side` or `hot_seat` (two players, one hidden). The names of modes that are not built are ignored. |
-| `analysis=1` | Two players, one hidden: allow full undo (analysis mode, reveals hidden information) |
-| `first` | Two players: `1` (default), `2` or `random`. Who starts. |
-| `three=1` | Two players: three-in-a-row limit on (a player may not turn the same wheel in more than three turns in a row) |
-| `penalty=1` | Two players: classic penalty on |
+| `mode` | `solo` (default), `side_by_side`, `hot_seat` (two players, one hidden) or `vs_computer` (one player against the computer). Unknown names are ignored. |
+| `seat` | Against the computer: `1` (default) or `2`, the player you play |
+| `level` | Against the computer: `easy` (default), `medium` or `hard` |
+| `view` | Against the computer: `hidden` (default, only your side) or `both` (both sides visible) |
+| `analysis=1` | Two players, one hidden, and the hidden view against the computer: allow full undo (analysis mode, reveals hidden information) |
+| `first` | Two players and against the computer: `1` (default), `2` or `random`. Who starts. |
+| `three=1` | Two players and against the computer: three-in-a-row limit on (a player may not turn the same wheel in more than three turns in a row) |
+| `penalty=1` | Two players and against the computer: classic penalty on |
 | `order` | `12345`, `54321` or `mixed` (also 1, 2, 3) |
 | `variant` | `standard`, `beginner` or `random` |
 | `chuteA=right` | Third starting order only: the 5-5-3-3-1 chute is the right one |
-| `seed` | Whole number for the random variant and for `first=random`. The same seed gives the same loading order and the same starting player. Without it a new seed is drawn for every game. |
+| `seed` | Whole number for the random variant, for `first=random` and for the computer. The same seed gives the same loading order, the same starting player and the same choices of the computer in the same positions. Without it a new seed is drawn for every game. |
 | `geometry` | Name of a geometry preset: `diagram_3` or `best_estimate`. Without it, or with an unknown name, the default preset of the build is used. |
 | `start=1` | Skip the start screen |
 | `fast=1`, `debug=1` | Start with fast mode or debug drawing |
@@ -136,7 +198,9 @@ What `diagram_3` knows and does not know:
 
 ### Not built yet
 
-- The computer opponent (plan phase 6). It is on the start screen as a disabled entry.
+- The option of the plan that lets any level see everything, for testing.
+- One shared copy of the policies for the page and the measurement lab. Medium and Hard were ported from the lab branch by hand. The lab still has its own copy on its branch (with its fast simulator), and its "sequential" differs from Easy here.
+- No tuning of the levels for play against people: the numbers of Medium and Hard are the lab's defaults, and no level was play-tested by a person.
 - The balance script (plan 4.2) and any tuning of the geometry.
 - The choice of chute A is an engine option without a control on the page (only through the address). The three-in-a-row limit and the classic penalty have controls for two players only: solo practice does not use them.
 - Export of the game log from the page. The log holds the starting player, the seed and the optional rules, but only the engine can write it out so far.
@@ -157,8 +221,19 @@ Sources are in `src/ui/`. The build (`scripts/build.js`) wraps every module in a
 | `duo.js` | Two players side by side: where the two boards go for a window size, who a key belongs to, which board shows an engine event, the texts for the end of the game and the classic penalty (pure) |
 | `boardview.js` | One board on the page: one side with its title strip (player, colours, tray count, badge). Made once per side and reused by both modes for two players. It has a `visible` flag (`setVisible`). Switched off, a board holds no drawing, no sample chips and no tray count: they are removed, not hidden by a style. |
 | `hotseat.js` | Two players, one hidden: what a player may be told about an engine event (a chip event of the other side is reduced to the fact that it happened, before any text is made), the lines for the log, the status of the player who is looking, the cover as a small state machine, the undo limit, the place of a single board (pure) |
-| `hotseatview.js` | The page of that mode: the cover, one board with the status column, both boards at the end. What is hidden is taken out of the page. |
-| `app.js`, `main.js` | Start screen, key handling, the solo layout, the layout for two players side by side, the mode with a hidden side, key list overlay, frame loop |
+| `hotseatview.js` | The page of that mode: the cover, one board with the status column, both boards at the end. What is hidden is taken out of the page. Also the page of the hidden view against the computer, without the cover. |
+| `versus.js` | One player against the computer: who moves when, the computer's turn played through the engine one action at a time with its pauses, how far undo goes, the texts with "you" and "the computer" (pure) |
+| `app.js`, `main.js` | Start screen, key handling, the solo layout, the layout for two players side by side, the mode with a hidden side, the game against the computer, key list overlay, frame loop |
+
+The computer opponent is in `src/ai/` (pure, no page access, bundled into the page by the build):
+
+| Module | Content |
+|---|---|
+| `index.js` | `LEVELS`, `createPolicy(level, { seed })` which returns `{ level, chooseTurn(view) }`, `viewFor(level, game, player)`, `turnActions(turn)` and `applyTurn(game, turn)`. A turn is `{ wheel, steps: [{ direction, count }] }`. |
+| `view.js` | What a level may know: `ownSideView` (own side and public facts, for Easy and Medium) and `fullView` (both sides, for Hard) |
+| `sim.js` | Exact simulation of a view with the physics and rules of the engine. An own-side view is simulated with an empty far side. |
+| `easy.js` | The Easy level. Its planner is the one of `scripts/solver.js`, made to work for either player and with the locked wheel. |
+| `search.js` | The Medium and Hard levels: the search of the lab's "pipeline" and "hunter", on the engine's physics |
 
 Choices made in the interface, where the plan was open:
 
@@ -184,9 +259,9 @@ npm run build
 npm run screenshot -- /some/output/directory [preset]
 ```
 
-`npm test` also runs tests of the build (the page is self-contained and holds the geometry values), of the pure interface logic, of the mode with a hidden side (`test/hotseat.test.js`: scripted games in which no line and no page element for a player may hold anything of the other side; the page elements run against a small stand-in document, `test/fake-dom.js`), and of the shipped geometry (a greedy planner in `scripts/solver.js` walks chips to the tray with the keys of the game, so both presets are known to be playable and winnable).
+`npm test` also runs tests of the build (the page is self-contained and holds the geometry values), of the pure interface logic, of the mode with a hidden side (`test/hotseat.test.js`: scripted games in which no line and no page element for a player may hold anything of the other side; the page elements run against a small stand-in document, `test/fake-dom.js`), of the computer opponent (`test/ai.test.js`: for every level legal moves against a player who turns at random and determinism, what a level is given, the own order, Hard taking a turn that wins, and headless games between the levels), of the game against the computer (`test/versus.test.js`: who moves when, the classic penalty, undo with the computer's reply, either seat, and the leak tests of the hidden view with the human as the viewer), and of the shipped geometry (a greedy planner in `scripts/solver.js` walks chips to the tray with the keys of the game, so both presets are known to be playable and winnable).
 
-`npm run screenshot` is a developer check of the built page in a real browser. It needs Playwright with Chromium on the machine (it is not a dependency of this project and is not installed by it). It opens `dist/downfall.html`, plays scripted games by key presses in solo practice, with two players side by side and with two players and a hidden side, saves screenshots (default directory: `downfall-screenshots` in the system temp directory) and fails on any browser console error. It checks the default preset, or the preset named as second argument, for example `npm run screenshot -- /some/output/directory best_estimate`.
+`npm run screenshot` is a developer check of the built page in a real browser. It needs Playwright with Chromium on the machine (it is not a dependency of this project and is not installed by it). It opens `dist/downfall.html`, plays scripted games by key presses in solo practice, with two players side by side, with two players and a hidden side and against the computer in both views, saves screenshots (default directory: `downfall-screenshots` in the system temp directory) and fails on any browser console error. It checks the default preset, or the preset named as second argument, for example `npm run screenshot -- /some/output/directory best_estimate`.
 
 ## Engine (phase 1)
 
