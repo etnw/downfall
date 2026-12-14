@@ -65,7 +65,7 @@ test('build: all engine modules and interface modules are inside, the Node loade
   for (const name of ['angles', 'geometry', 'rng', 'setup', 'state', 'physics', 'rules', 'game']) {
     assert.ok(page.modules.includes('src/engine/' + name + '.js'), name);
   }
-  for (const name of ['keymap', 'settings', 'transform', 'animation', 'sound', 'render', 'duo', 'boardview', 'app', 'main']) {
+  for (const name of ['keymap', 'settings', 'transform', 'animation', 'sound', 'render', 'duo', 'boardview', 'hotseat', 'hotseatview', 'app', 'main']) {
     assert.ok(page.modules.includes('src/ui/' + name + '.js'), name);
   }
   assert.equal(page.modules.includes('src/engine/load-node.js'), false);
@@ -147,6 +147,16 @@ test('build: the page holds the layout for two players, the key list overlay and
   }
   assert.ok(/Two players, side by side/.test(page.html));
   assert.ok(/not built yet/.test(page.html));
+});
+
+test('build: the page holds the mode with a hidden side: its entry, its option and its cover words', () => {
+  assert.equal(page.html.split('id="analysis-option"').length, 2, 'one checkbox for full undo');
+  assert.ok(/Allow full undo \(analysis, reveals hidden information\)/.test(page.html));
+  assert.ok(/Two players, one hidden/.test(page.html));
+  assert.ok(/it is your turn\./.test(page.html) && /when only you are looking\./.test(page.html));
+  assert.ok(/a chip on the far side changed wheels/.test(page.html));
+  // The page of this mode is built by the script, so nothing of it sits in the page beforehand.
+  assert.equal(/id="hot/.test(page.html), false);
 });
 
 test('build: the bundled engine plays a whole game with each embedded geometry', () => {

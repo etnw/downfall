@@ -102,6 +102,7 @@
       <label for="seed-option" class="inline">Seed for the random draw (whole number, empty: a new one each game) <input type="text" inputmode="numeric" id="seed-option" size="10" maxlength="10" autocomplete="off"></label>
       <label><input type="checkbox" id="three-option"> Three-in-a-row limit: a player may not turn the same wheel in more than three turns in a row</label>
       <label><input type="checkbox" id="penalty-option"> Classic penalty: the wheel the other player just turned may be turned, but then you miss your next turn</label>
+      <label><input type="checkbox" id="analysis-option"> Allow full undo (analysis, reveals hidden information). For "one hidden" only: without it undo stays inside your own turn.</label>
     </fieldset>
     <fieldset>
       <legend>Rules</legend>
@@ -114,7 +115,7 @@
     </div>
     </div>
     <p id="resume-hint" hidden><kbd>Esc</kbd> goes back to the running game.</p>
-    <p class="small">In the game: keys 1 to 5 select a wheel, Left and Right turn it, Enter ends the turn, H lists all keys. With two players both use the same keys: only the player to move can play.</p>
+    <p class="small">In the game: keys 1 to 5 select a wheel, Left and Right turn it, Enter ends the turn, H lists all keys. With two players both use the same keys: only the player to move can play. With one side hidden a cover is shown between the turns: Space takes it away when only the player to move is looking.</p>
     <p class="small" id="geometry-note-start"></p>
   </div>
 </div>

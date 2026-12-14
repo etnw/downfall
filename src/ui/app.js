@@ -1,5 +1,5 @@
 // The page: start screen, key handling, the solo layout, the layout for two
-// players side by side, and the frame loop that
+// players side by side, the mode with a hidden side, and the frame loop that
 // ties the engine, the animator, the renderer and the sound together. Needs a DOM.
 
 import { createGame } from '../engine/game.js';
@@ -22,15 +22,32 @@ import {
 } from './settings.js';
 import { layoutBoards, routeAction, eventBoards, turnBanner, wrongOrderDetail, resultText, penaltyText } from './duo.js';
 import { createBoardView } from './boardview.js';
+import {
+  createNarrator,
+  hotStatus,
+  screenAtStart,
+  screenAfterTurn,
+  screenAfterHistory,
+  screenAtGameOver,
+  screenForMenu,
+  screenUncovered,
+  coverKeyAccepted,
+  undoRule,
+  crossesTurn,
+  COVER_KEY,
+} from './hotseat.js';
+import { createHotSeatScreen } from './hotseatview.js';
 import { DEFAULT_TIMING, viewFromState, buildSteps, Animator } from './animation.js';
 import { createRenderer, drawChip, CHIP_STYLES } from './render.js';
 import { createSound } from './sound.js';
 
 const LOG_LINES = 5;
 const DUO_LOG_LINES = 3;
+const HOT_LOG_LINES = 8;
 
 // Why the engine refused an action, in words.
-function refusalText(reason, game, action) {
+// noUndo: the mode with a hidden side without analysis, where a finished game cannot be stepped back.
+function refusalText(reason, game, action, noUndo = false) {
   const selected = game.state.selected;
   switch (reason) {
     case 'no_wheel_selected':
@@ -44,7 +61,11 @@ function refusalText(reason, game, action) {
     case 'three_in_a_row':
       return 'Wheel ' + action.wheel + ' is locked (greyed out): you turned it three turns in a row. Choose another wheel for this turn.';
     case 'game_over':
-      return 'The game is over. Z steps back, R restarts.';
+      return noUndo ? 'The game is over. R restarts.' : 'The game is over. Z steps back, R restarts.';
+    case 'turn_boundary':
+      return 'Undo stops at the start of your turn: the turn before it belongs to the other player. Full undo is the option "Allow full undo" on the start screen.';
+    case 'revealed':
+      return 'The game is over and both sides are shown: no undo. R restarts. Full undo is the option "Allow full undo" on the start screen.';
     case 'nothing_to_undo':
       return 'Nothing to undo: this is the start of the game.';
     case 'nothing_to_redo':
@@ -73,8 +94,23 @@ export function createApp({ document, window, geometries }) {
   const viewSide = 1; // solo: the player whose side is on screen
   // Two players side by side: one board per player, made once. Both are visible.
   let duo = false;
-  const boards = [1, 2].map((player) => createBoardView({ document, player }));
+  const boards = [1, 2].map((player) => createBoardView({ document, player, svgNamespace: svg.namespaceURI }));
   for (const board of boards) $('duo-stage').insertBefore(board.element, $('duo-notice'));
+  // Two players, one hidden: the same two boards, one at a time, in a page of
+  // their own. While that mode runs they are not in the side by side stage.
+  let hot = false;
+  const hotScreen = createHotSeatScreen({ document, boards, keyHints: SHORT_HINTS });
+  document.body.insertBefore(hotScreen.element, $('help'));
+  // What is on screen in that mode (cover, one board or both, see hotseat.js).
+  let screen = null;
+  // Per player: the picture as that player last saw it, the length of the
+  // history then, and the turn. The moves since are shown when the cover goes.
+  let seen = {};
+  let narrators = {};
+  let hotLogs = { 1: [], 2: [] };
+  let hotMessage = '';
+  let lastViewer = 1;
+  const now = () => window.performance.now();
   let duoLayout = null;
   let stageKey = '';
   let lastRoute = null;
@@ -96,6 +132,11 @@ export function createApp({ document, window, geometries }) {
 
   // The message line exists once per layout: only one of them is on screen.
   function say(text) {
+    if (hot) {
+      // Kept apart: the page of the hidden mode writes it only while a board is up.
+      hotMessage = text;
+      return;
+    }
     setText('message', text);
     setText('duo-message', text);
   }
@@ -110,10 +151,17 @@ export function createApp({ document, window, geometries }) {
   }
 
   function log(text) {
+    if (hot) return hotLog(text, [1, 2]);
     logLines.push('Turn ' + shownTurn + ': ' + text);
     if (logLines.length > LOG_LINES) logLines = logLines.slice(-LOG_LINES);
     fillList($('log'), logLines);
     fillList($('duo-log'), logLines.slice(-DUO_LOG_LINES));
+  }
+
+  // The mode with a hidden side keeps one log per player.
+  function hotLog(text, players) {
+    for (const player of players) hotLogs[player].push('Turn ' + shownTurn + ': ' + text);
+    return undefined;
   }
 
   function chipName(id) {
@@ -177,7 +225,10 @@ export function createApp({ document, window, geometries }) {
 
   // The options for two players can only be set when that mode is ticked.
   function showModeOptions() {
-    $('two-player-fieldset').disabled = checkedValue('mode') !== 'side_by_side';
+    const mode = checkedValue('mode');
+    $('two-player-fieldset').disabled = mode !== 'side_by_side' && mode !== 'hot_seat';
+    // Full undo belongs to the mode with a hidden side only.
+    $('analysis-option').disabled = mode !== 'hot_seat';
   }
 
   function buildStartScreen() {
@@ -194,6 +245,7 @@ export function createApp({ document, window, geometries }) {
     $('seed-option').value = settings.seed === null ? '' : String(settings.seed);
     $('three-option').checked = settings.threeInARowLimit;
     $('penalty-option').checked = settings.classicPenalty;
+    $('analysis-option').checked = settings.analysis;
     showModeOptions();
     buildHints($('hints'), 'flag-');
     buildHints($('help-hints'), 'help-flag-');
@@ -286,13 +338,14 @@ export function createApp({ document, window, geometries }) {
     if (preset) settings.geometry = preset.value;
     const mode = checkedValue('mode');
     if (mode) settings.mode = mode;
-    if (settings.mode === 'side_by_side') {
+    if (settings.mode !== 'solo') {
       const first = checkedValue('first');
       settings.firstPlayer = first === 'random' ? 'random' : Number(first) === 2 ? 2 : 1;
       const seed = $('seed-option').value.trim();
       settings.seed = /^\d{1,10}$/.test(seed) ? Number(seed) % 4294967296 : null;
       settings.threeInARowLimit = $('three-option').checked;
       settings.classicPenalty = $('penalty-option').checked;
+      settings.analysis = settings.mode === 'hot_seat' && $('analysis-option').checked;
     }
     startGame();
   }
@@ -371,9 +424,11 @@ export function createApp({ document, window, geometries }) {
     const drawn = { ...settings };
     if (needsStartSeed(settings) && settings.seed === null) drawn.seed = Math.floor(Math.random() * 4294967296);
     game = createGame(gameOptions(drawn, geometry));
-    duo = !isSolo();
-    $('game').hidden = duo;
+    duo = settings.mode === 'side_by_side';
+    hot = settings.mode === 'hot_seat';
+    $('game').hidden = duo || hot;
     $('duo').hidden = !duo;
+    hotScreen.element.hidden = !hot;
     view = viewFromState(game.state);
     const timing = { ...DEFAULT_TIMING, msPerDegree: DEFAULT_TIMING.msPerDegree / settings.speed, moveMs: DEFAULT_TIMING.moveMs / settings.speed };
     animator = new Animator(view, { timing, onCue: (name) => sound.play(name), onEvent: onShown });
@@ -385,13 +440,32 @@ export function createApp({ document, window, geometries }) {
     timer.elapsed = 0;
     timer.started = false;
     logLines = [];
+    hotLogs = { 1: [], 2: [] };
+    hotMessage = '';
     shownTurn = game.state.turnNumber;
     log('game started');
-    if (duo) {
-      for (const board of boards) board.setGame(game);
-      stageKey = '';
+    if (hot) {
+      // Nothing of an earlier game stays in the other layouts, and no board
+      // is up: the game starts behind the cover for the player who starts.
+      clearOtherLayouts();
+      narrators = { 1: createNarrator(1, game.chips), 2: createNarrator(2, game.chips) };
+      seen = { 1: snapshot(), 2: snapshot() };
+      lastViewer = game.currentPlayer;
+      screen = screenAtStart(game.currentPlayer, now());
+      hotScreen.showCover(screen.viewer, { analysis: settings.analysis });
     } else {
-      makeRenderer();
+      hotScreen.clear();
+      screen = null;
+      if (duo) {
+        for (const board of boards) {
+          $('duo-stage').insertBefore(board.element, $('duo-notice'));
+          board.setVisible(true);
+          board.setGame(game);
+        }
+        stageKey = '';
+      } else {
+        makeRenderer();
+      }
     }
     $('start').hidden = true;
     const setup = setupText(drawn, game.setup.firstPlayer);
@@ -402,9 +476,121 @@ export function createApp({ document, window, geometries }) {
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   }
 
+  // ---- two players, one hidden ----
+
+  // Empty the solo layout and the side by side layout: their pictures, texts
+  // and logs. The hidden mode leaves nothing of a game in the page but its own.
+  function clearOtherLayouts() {
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    fillList($('legend'), []);
+    fillList($('log'), []);
+    fillList($('duo-log'), []);
+    for (const id of ['message', 'duo-message', 'status-turn', 'status-tray', 'status-wheel', 'status-locked', 'duo-turn', 'duo-wheel', 'duo-locked', 'duo-turn-banner', 'duo-notice', 'duo-result-title', 'duo-result-reason']) setText(id, '');
+  }
+
+  // The game as it stands, for the player who stops looking now.
+  function snapshot() {
+    return { view: viewFromState(game.state), index: game.history.length, turn: game.state.turnNumber };
+  }
+
+  // A narrator for a player who has seen the first index actions of the
+  // history: it has counted the wheel steps of the turn that was running then.
+  function narratorAt(viewer, index) {
+    const narrator = createNarrator(viewer, game.chips);
+    let from = index;
+    while (from > 0 && game.history[from - 1].action.type !== 'end') from -= 1;
+    for (const entry of game.history.slice(from, index)) {
+      for (const event of entry.events) narrator.describe(event);
+    }
+    return narrator;
+  }
+
+  function hotOptions() {
+    return { analysis: settings.analysis };
+  }
+
+  // The end of the game in words, from the engine state.
+  function resultNow() {
+    const result = game.result;
+    let options = { chipCount: CHIPS_PER_PLAYER, ordered: game.rules.variant !== 'beginner' };
+    if (result.reason === 'wrong_order') {
+      // The game stops with the chip that left out of order: it is the last one in that tray.
+      const tray = game.state.sides[result.loser - 1].tray;
+      const detail = wrongOrderDetail(game.chips, tray, tray[tray.length - 1]);
+      options = { ...options, detail, colourName: CHIP_STYLES[detail.colour].name };
+    }
+    return resultText(result, options);
+  }
+
+  // Change what is on screen. The picture must be up to date (animator
+  // finished) before a cover goes up, because the player who was looking
+  // will later be shown everything since this moment.
+  function setScreen(next) {
+    if (next === screen) return;
+    if (screen.phase === 'board') seen[screen.viewer] = snapshot();
+    screen = next;
+    if (next.phase === 'cover') {
+      hotMessage = '';
+      hotScreen.showCover(next.viewer, hotOptions());
+    } else if (next.phase === 'reveal') {
+      ui.result = resultNow();
+      hotMessage = ui.result.title + ': ' + ui.result.reason + '. Both sides are shown. ' + (settings.analysis ? 'Z steps back, ' : '') + 'R restarts.';
+      hotScreen.showReveal(game, hotOptions());
+    }
+  }
+
+  // The cover key was pressed: show the side of the player the cover was up
+  // for, and then everything that happened since that player last looked.
+  function uncover() {
+    screen = screenUncovered(screen);
+    const viewer = screen.viewer;
+    const from = seen[viewer];
+    lastViewer = viewer;
+    view = from.view;
+    animator.reset(view);
+    shownTurn = from.turn;
+    ui.result = null;
+    narrators[viewer] = narratorAt(viewer, from.index);
+    hotScreen.showBoard(viewer, game, hotOptions());
+    hotMessage = 'Player ' + viewer + ', turn ' + game.state.turnNumber + '. Select a wheel with keys 1 to 5, turn it with Left and Right, end the turn with Enter.';
+    const events = [];
+    for (const entry of game.history.slice(from.index)) events.push(...entry.events);
+    // The picture now belongs to the animator: the stored copy is replaced when the cover goes up again.
+    seen[viewer] = null;
+    if (events.length > 0) show(events, false);
+  }
+
+  // After undo or redo in the hidden mode: stay, or put the cover up.
+  function afterHistory(actions) {
+    const crossed = crossesTurn(actions);
+    const next = screenAfterHistory(screen, { current: game.currentPlayer, over: game.isOver, crossed, now: now() });
+    if (next === screen) {
+      narrators[screen.viewer] = narratorAt(screen.viewer, game.history.length);
+      return;
+    }
+    // The history changed under both players: both start again from here.
+    seen = { 1: snapshot(), 2: snapshot() };
+    setScreen(next);
+  }
+
+  // The hidden mode: every line comes from the narrator of the player who is
+  // looking (see show), so nothing about the other side can be said.
+  function onShownHot(event, step) {
+    const decided = (event.type === 'loss' && event.reason === 'wrong_order') || (event.type === 'win' && event.reason === 'finished');
+    if (decided && game.result) {
+      setScreen(screenAtGameOver());
+      hotLog(ui.result.title + ': ' + ui.result.reason, [1, 2]);
+      return;
+    }
+    if (screen.phase !== 'board' || !step || !step.line) return;
+    hotLog(step.line.log, [screen.viewer]);
+    if (step.line.message) hotMessage = step.line.log.charAt(0).toUpperCase() + step.line.log.slice(1) + '.';
+  }
+
   // Called by the animator when an event has been shown on screen.
-  function onShown(event) {
+  function onShown(event, step) {
     if (event.type === 'turn_started') shownTurn = event.turnNumber;
+    if (hot) return onShownHot(event, step);
     if (duo) return onShownDuo(event);
     const own = event.side === viewSide;
     if (event.type === 'chip_moved') {
@@ -486,7 +672,18 @@ export function createApp({ document, window, geometries }) {
   }
 
   function show(events, keyStep) {
-    animator.enqueue(buildSteps(events, { viewSide, viewSides: duo ? boards.map((board) => board.player) : null, keyStep, timing: animator.timing }));
+    if (hot) {
+      // Shown to the player who is looking only. Each step gets its words
+      // here, in order, from that player's narrator.
+      const viewer = screen.viewer;
+      const steps = buildSteps(events, { viewSide: viewer, keyStep, timing: animator.timing, farTick: true });
+      for (const step of steps) {
+        const event = step.kind === 'rotate' ? { type: 'wheel_rotated', wheel: step.wheel, delta: step.delta } : step.event;
+        step.line = narrators[viewer].describe(event);
+      }
+      return animator.enqueue(steps);
+    }
+    return animator.enqueue(buildSteps(events, { viewSide, viewSides: duo ? boards.map((board) => board.player) : null, keyStep, timing: animator.timing }));
   }
 
   // Carry out an action. A game action (select, turn, end) is always the
@@ -498,7 +695,7 @@ export function createApp({ document, window, geometries }) {
     switch (action.type) {
       case 'select': {
         const r = game.selectWheel(action.wheel);
-        if (!r.ok) return say(refusalText(r.reason, game, action));
+        if (!r.ok) return say(refusalText(r.reason, game, action, hot && !settings.analysis));
         ui.notice = null;
         const step = game.board.wheels[action.wheel - 1].keyStep;
         if (r.events[0].penalty) {
@@ -508,7 +705,7 @@ export function createApp({ document, window, geometries }) {
       }
       case 'turn': {
         const r = game.turn(action.direction);
-        if (!r.ok) return say(refusalText(r.reason, game, action));
+        if (!r.ok) return say(refusalText(r.reason, game, action, hot && !settings.analysis));
         timer.started = true;
         ui.notice = null;
         say(mover + (mover ? 'turning wheel ' : 'Turning wheel ') + game.state.selected + '. Enter ends the turn.');
@@ -516,20 +713,36 @@ export function createApp({ document, window, geometries }) {
       }
       case 'end': {
         const r = game.endTurn();
-        if (!r.ok) return say(refusalText(r.reason, game, action));
+        if (!r.ok) return say(refusalText(r.reason, game, action, hot && !settings.analysis));
         say((isSolo() ? 'Turn ' : 'Player ' + game.currentPlayer + ', turn ') + game.state.turnNumber + '. Select a wheel with keys 1 to 5.');
-        return show(r.events, false);
+        show(r.events, false);
+        if (hot) {
+          // The move passes: the cover goes up at once, for the next player.
+          const next = screenAfterTurn(screen, { current: game.currentPlayer, over: game.isOver, now: now() });
+          if (next !== screen) {
+            animator.finish();
+            setScreen(next);
+          }
+        }
+        return undefined;
       }
       case 'undo':
       case 'undo_step': {
         // Z: one wheel move (the selection, all its steps and the end of the
         // turn). Shift+Z: one single action.
+        if (hot) {
+          // Without analysis mode undo stays inside the running turn.
+          const rule = undoRule({ analysis: settings.analysis, history: game.history, over: game.isOver });
+          if (!rule.ok) return say(refusalText(rule.reason, game, action, true));
+        }
         const r = action.type === 'undo' ? game.undoMove() : game.undo();
-        if (!r.ok) return say(refusalText(r.reason, game, action));
+        if (!r.ok) return say(refusalText(r.reason, game, action, hot && !settings.analysis));
         animator.finish();
         snapToGame();
         const left = game.history.length === 0 ? 'This is the start of the game.' : 'Z undoes a wheel move, Shift+Z one action.';
-        return say('Undone: ' + moveText(r.events.map((e) => e.action)) + '. ' + left + ' Y redoes.');
+        say('Undone: ' + moveText(r.events.map((e) => e.action)) + '. ' + left + ' Y redoes.');
+        if (hot) afterHistory(r.events.map((e) => e.action));
+        return undefined;
       }
       case 'redo':
       case 'redo_step': {
@@ -537,15 +750,23 @@ export function createApp({ document, window, geometries }) {
         let steps;
         if (action.type === 'redo') {
           const r = game.redoMove();
-          if (!r.ok) return say(refusalText(r.reason, game, action));
+          if (!r.ok) return say(refusalText(r.reason, game, action, hot && !settings.analysis));
           steps = r.steps;
         } else {
           const next = game.redoStack[game.redoStack.length - 1];
           const r = game.redo();
-          if (!r.ok) return say(refusalText(r.reason, game, action));
+          if (!r.ok) return say(refusalText(r.reason, game, action, hot && !settings.analysis));
           steps = [{ action: next, events: r.events }];
         }
         say('Redone: ' + moveText(steps.map((step) => step.action)) + '.');
+        if (hot && crossesTurn(steps.map((step) => step.action))) {
+          // Analysis mode only: the move passed, so nothing is played out on
+          // the board of the player who was looking.
+          animator.finish();
+          snapToGame();
+          afterHistory(steps.map((step) => step.action));
+          return undefined;
+        }
         // Shown action by action, so that every key step has its click.
         for (const step of steps) show(step.events, step.action.type === 'turn');
         return undefined;
@@ -559,6 +780,11 @@ export function createApp({ document, window, geometries }) {
         return say('Restarted. ' + (duo ? 'Player ' + game.currentPlayer + ' starts. ' : '') + 'Select a wheel with keys 1 to 5.');
       }
       case 'menu':
+        if (hot && screen.phase === 'board') {
+          // No board stays behind the start screen: the cover goes up first.
+          animator.finish();
+          setScreen(screenForMenu(screen, { current: game.currentPlayer, now: now() }));
+        }
         return showStartScreen();
       case 'sound':
         setSound(!sound.enabled);
@@ -584,6 +810,17 @@ export function createApp({ document, window, geometries }) {
     $('help').hidden = !open;
   }
 
+  // Keys while the cover is up: the cover key shows the board, H and N (or
+  // Esc) work as always, every other key does nothing.
+  function coverKey(event) {
+    if (event.key === COVER_KEY) event.preventDefault();
+    if (coverKeyAccepted(screen, { key: event.key, repeat: event.repeat, now: now(), ctrlKey: event.ctrlKey, metaKey: event.metaKey, altKey: event.altKey })) return uncover();
+    const action = keyToAction(event, game.board.wheels.length);
+    if (!action || event.repeat || !['menu', 'help'].includes(action.type)) return undefined;
+    event.preventDefault();
+    return act(action);
+  }
+
   function onKeyDown(event) {
     // Sound may only start in a user action. Does nothing while sound is off.
     sound.unlock();
@@ -600,6 +837,7 @@ export function createApp({ document, window, geometries }) {
       if (helpKey) return setHelp(true);
       return startScreenKey(event);
     }
+    if (hot && screen.phase === 'cover') return coverKey(event);
     const action = keyToAction(event, game.board.wheels.length);
     if (!action) return undefined;
     event.preventDefault();
@@ -638,7 +876,7 @@ export function createApp({ document, window, geometries }) {
       setText(prefix + 'debug', ui.debug ? '(on)' : '(off)');
     }
     let who = '';
-    if (game !== null && duo) {
+    if (game !== null && (duo || hot)) {
       who = 'Both players use the same keys. Only the player to move can play'
         + (game.isOver ? '.' : ': now player ' + game.currentPlayer + '. Right turns a wheel clockwise as that player sees it.');
     }
@@ -698,13 +936,36 @@ export function createApp({ document, window, geometries }) {
     setText('duo-result-reason', over ? ui.result.reason.charAt(0).toUpperCase() + ui.result.reason.slice(1) + '.' : '');
   }
 
-  function frame(now) {
-    const dt = lastFrame === null ? 0 : Math.min(100, now - lastFrame);
-    lastFrame = now;
+  // The hidden mode: one board and the status of the player who is looking,
+  // or both boards when the game is over. Nothing while the cover is up.
+  function drawHot() {
+    if (screen.phase === 'cover') return;
+    const state = game.state;
+    const locked = lockedWheels();
+    const status = screen.phase === 'board'
+      ? hotStatus({ state, view, viewer: screen.viewer, board: game.board, locked })
+      : { player: '', turn: String(state.turnNumber), tray: '', wheel: 'none', locked: 'none' };
+    hotScreen.draw({
+      view,
+      ui: { selected: game.isOver ? null : state.selected, locked, debug: ui.debug },
+      status: { ...status, time: formatTime(timer.elapsed) },
+      message: hotMessage,
+      lines: hotLogs[lastViewer].slice(-HOT_LOG_LINES),
+      result: ui.result,
+    });
+  }
+
+  function frame(time) {
+    const dt = lastFrame === null ? 0 : Math.min(100, time - lastFrame);
+    lastFrame = time;
     if (game !== null) {
-      if (timer.started && !game.isOver && !startScreenOpen()) timer.elapsed += dt;
+      // The clock stands still while the cover is up.
+      const covered = hot && screen.phase === 'cover';
+      if (timer.started && !game.isOver && !startScreenOpen() && !covered) timer.elapsed += dt;
       animator.advance(dt);
-      if (duo) {
+      if (hot) {
+        drawHot();
+      } else if (duo) {
         drawDuo();
       } else {
         renderer.draw(view, { selected: game.isOver ? null : game.state.selected, locked: lockedWheels(), debug: ui.debug, banner: ui.banner });
@@ -757,6 +1018,14 @@ export function createApp({ document, window, geometries }) {
     },
     get lastRoute() {
       return lastRoute;
+    },
+    // Two players, one hidden: what is on screen ({ phase, viewer, since })
+    // and the places of the boards that are up.
+    get screen() {
+      return screen;
+    },
+    get hotRects() {
+      return hotScreen.rects;
     },
     act,
   };
