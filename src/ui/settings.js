@@ -31,6 +31,8 @@ export function defaultSettings() {
     variant: 'standard',
     chuteA: 'left',
     seed: null,
+    // Name of a geometry preset. null: the default of the build.
+    geometry: null,
     // Not game rules: how the page starts.
     autoStart: false,
     fast: false,
@@ -51,6 +53,7 @@ function flag(value) {
 //   variant  standard, beginner or random
 //   chuteA   left or right (third starting order only)
 //   seed     whole number (random variant)
+//   geometry name of an embedded geometry preset, for example diagram_3 or best_estimate
 //   start    1: skip the start screen
 //   fast, debug, mute   1: switch on
 //   speed    animation speed factor from 0.01 to 10 (1 is normal), for looking at the animation
@@ -66,6 +69,7 @@ export function parseQuery(search) {
   if (params.has('variant') && VARIANTS.includes(params.get('variant'))) settings.variant = params.get('variant');
   if (params.get('chuteA') === 'right') settings.chuteA = 'right';
   if (params.has('seed') && /^\d+$/.test(params.get('seed'))) settings.seed = Number(params.get('seed'));
+  if (params.has('geometry') && /^[\w-]+$/.test(params.get('geometry'))) settings.geometry = params.get('geometry');
   if (params.get('dev') === 'two_player') settings.mode = 'two_player';
   if (params.has('start')) settings.autoStart = flag(params.get('start'));
   if (params.has('fast')) settings.fast = flag(params.get('fast'));
@@ -76,6 +80,33 @@ export function parseQuery(search) {
     if (Number.isFinite(speed) && speed >= 0.01 && speed <= 10) settings.speed = speed;
   }
   return settings;
+}
+
+// The preset to play: the one named in the settings when it is embedded,
+// else the default. geometries is { default, presets: { name: preset } }.
+// Returns { name, preset }.
+export function pickGeometry(geometries, wanted) {
+  const name = wanted && Object.prototype.hasOwnProperty.call(geometries.presets, wanted) ? wanted : geometries.default;
+  return { name, preset: geometries.presets[name] };
+}
+
+// What the page says about a preset: a label for the start screen, a short
+// note for the panel and a longer one for the start screen.
+export function geometryNote(name, preset) {
+  if (preset.status === 'measured_from_diagram') {
+    const short = 'Geometry: measured from Diagram 3 of the rule sheet (preset "' + name + '").';
+    return {
+      label: 'Measured from Diagram 3 of the rule sheet (' + name + ')',
+      short: short + ' Side offset: unknown placeholder.',
+      long: short + ' Wheel sizes, positions, slots and start angles were measured on the drawing, not on a real copy of the game. The offset between the two sides is an unknown placeholder, and the chute and tray angles are estimates.',
+    };
+  }
+  const short = 'Geometry: placeholder estimate (preset "' + name + '").';
+  return {
+    label: 'Placeholder estimate, wheels touching (' + name + ')',
+    short: short + ' Not measured on a real copy of the game.',
+    long: short + ' Wheel sizes, positions, slot angles and the offset between the two sides are not measured on a real copy of the game.',
+  };
 }
 
 // Options for the engine's createGame.

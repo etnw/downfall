@@ -1,5 +1,5 @@
 // Build dist/downfall.html: one self-contained page with the engine, the
-// interface, the styles and the default geometry preset. Plain Node, no packages.
+// interface, the styles and the geometry presets. Plain Node, no packages.
 //
 //   npm run build
 //
@@ -11,7 +11,6 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadGeometryFile } from '../src/engine/load-node.js';
-import { getPreset } from '../src/engine/geometry.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const ENTRY = resolve(ROOT, 'src/ui/main.js');
@@ -79,19 +78,22 @@ function embedJson(value) {
   return JSON.stringify(value).replace(/</g, '\\u003c');
 }
 
-// Build the page text. Returns { html, modules, presetName, warnings }.
+// Build the page text. Returns { html, modules, presetName, presetNames, warnings }.
+// Every preset of the config file is embedded. presetName is the default one,
+// as named by "default" in the config file: the page plays it unless the
+// address or the start screen picks another.
 export function buildPage({ geometryPath } = {}) {
   // The geometry is checked here: a broken config file stops the build.
   const { file, warnings } = loadGeometryFile(geometryPath);
-  const { name, preset } = getPreset(file);
+  const name = file.default;
   const { code, modules } = bundle();
   if (/<\/script/i.test(code)) throw new Error('the bundled code contains a closing script tag');
   const css = readFileSync(STYLE, 'utf8');
   const html = readFileSync(TEMPLATE, 'utf8')
     .replace('/*__CSS__*/', () => css.trim())
-    .replace('__GEOMETRY_JSON__', () => embedJson({ name, preset }))
+    .replace('__GEOMETRY_JSON__', () => embedJson({ default: name, presets: file.presets }))
     .replace('/*__JS__*/', () => code);
-  return { html, modules, presetName: name, warnings };
+  return { html, modules, presetName: name, presetNames: Object.keys(file.presets), warnings };
 }
 
 export function build({ output = OUTPUT, geometryPath } = {}) {
@@ -105,5 +107,5 @@ export function build({ output = OUTPUT, geometryPath } = {}) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const result = build();
   for (const w of result.warnings) console.warn('geometry warning: ' + w);
-  console.log('built ' + relative(ROOT, result.output) + ' (' + result.html.length + ' characters, ' + result.modules.length + ' modules, geometry preset "' + result.presetName + '")');
+  console.log('built ' + relative(ROOT, result.output) + ' (' + result.html.length + ' characters, ' + result.modules.length + ' modules, geometry presets ' + result.presetNames.join(', ') + ', default "' + result.presetName + '")');
 }

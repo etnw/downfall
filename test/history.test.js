@@ -134,7 +134,7 @@ test('the exported log stores geometry values, starting order, variant and seed'
   const log = JSON.parse(game.exportJSON());
   assert.equal(log.format, LOG_FORMAT);
   assert.equal(log.version, 1);
-  assert.equal(log.geometryPreset, 'best_estimate');
+  assert.equal(log.geometryPreset, name); // the default preset of the config file
   assert.deepEqual(log.geometry, preset); // the full values, not just the name
   assert.deepEqual(log.setup, {
     mode: 'two_player',

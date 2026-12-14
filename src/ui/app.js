@@ -4,7 +4,7 @@
 import { createGame } from '../engine/game.js';
 import { CHIPS_PER_PLAYER, STARTING_ORDERS, VARIANTS } from '../engine/setup.js';
 import { keyToAction, KEY_HINTS } from './keymap.js';
-import { ORDER_LABELS, VARIANT_LABELS, parseQuery, gameOptions, formatTime } from './settings.js';
+import { ORDER_LABELS, VARIANT_LABELS, parseQuery, pickGeometry, geometryNote, gameOptions, formatTime } from './settings.js';
 import { DEFAULT_TIMING, viewFromState, buildSteps, Animator } from './animation.js';
 import { createRenderer, drawChip, CHIP_STYLES } from './render.js';
 import { createSound } from './sound.js';
@@ -36,12 +36,16 @@ function refusalText(reason, game, action) {
   }
 }
 
-export function createApp({ document, window, geometry }) {
+// geometries: { default, presets: { name: preset } }, embedded by the build.
+export function createApp({ document, window, geometries }) {
   const $ = (id) => document.getElementById(id);
   const svg = $('board');
   const sound = createSound(window);
   const settings = parseQuery(window.location.search);
   sound.setMuted(settings.muted);
+  // The preset in use: from the address when it names an embedded preset, else the default.
+  let geometry = pickGeometry(geometries, settings.geometry);
+  settings.geometry = geometry.name;
 
   let game = null;
   let view = null;
@@ -121,6 +125,20 @@ export function createApp({ document, window, geometry }) {
       label.appendChild(document.createTextNode(' ' + VARIANT_LABELS[variant]));
       variants.appendChild(label);
     }
+    const names = Object.keys(geometries.presets);
+    for (const name of names) {
+      const label = document.createElement('label');
+      const input = document.createElement('input');
+      input.type = 'radio';
+      input.name = 'geometry';
+      input.value = name;
+      input.checked = name === geometry.name;
+      input.addEventListener('change', () => showGeometryNote(name));
+      label.appendChild(input);
+      label.appendChild(document.createTextNode(' ' + geometryNote(name, geometries.presets[name]).label + (name === geometries.default ? ', default' : '')));
+      $('geometry-options').appendChild(label);
+    }
+    $('geometry-fieldset').hidden = names.length < 2;
     $('start-button').addEventListener('click', () => startFromScreen());
     const hints = $('hints');
     for (const hint of KEY_HINTS) {
@@ -143,9 +161,12 @@ export function createApp({ document, window, geometry }) {
       row.appendChild(text);
       hints.appendChild(row);
     }
-    const note = 'Geometry: placeholder estimate (preset "' + geometry.name + '").';
-    $('geometry-note').textContent = note + ' Not measured on a real copy of the game.';
-    $('geometry-note-start').textContent = note + ' Wheel sizes, positions, slot angles and the offset between the two sides are not measured on a real copy of the game.';
+    showGeometryNote(geometry.name);
+  }
+
+  // The start screen describes the preset that is ticked there.
+  function showGeometryNote(name) {
+    $('geometry-note-start').textContent = geometryNote(name, geometries.presets[name]).long;
   }
 
   function startScreenOpen() {
@@ -164,6 +185,8 @@ export function createApp({ document, window, geometry }) {
     const variant = document.querySelector('input[name="variant"]:checked');
     if (order) settings.startingOrder = order.value;
     if (variant) settings.variant = variant.value;
+    const preset = document.querySelector('input[name="geometry"]:checked');
+    if (preset) settings.geometry = preset.value;
     startGame();
   }
 
@@ -184,6 +207,16 @@ export function createApp({ document, window, geometry }) {
       if (input) {
         input.checked = true;
         input.focus();
+      }
+    }
+    if ((event.key === 'g' || event.key === 'G') && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      // G ticks the next geometry preset.
+      const inputs = [...document.querySelectorAll('input[name="geometry"]')];
+      const next = inputs[(inputs.findIndex((input) => input.checked) + 1) % inputs.length];
+      if (next) {
+        next.checked = true;
+        next.focus();
+        showGeometryNote(next.value);
       }
     }
   }
@@ -209,6 +242,8 @@ export function createApp({ document, window, geometry }) {
   }
 
   function startGame() {
+    geometry = pickGeometry(geometries, settings.geometry);
+    $('geometry-note').textContent = geometryNote(geometry.name, geometry.preset).short;
     game = createGame(gameOptions(settings, geometry));
     viewSide = game.currentPlayer;
     view = viewFromState(game.state);
@@ -408,6 +443,9 @@ export function createApp({ document, window, geometry }) {
     },
     get settings() {
       return settings;
+    },
+    get geometryName() {
+      return geometry.name;
     },
     get idle() {
       return game !== null && animator.idle;

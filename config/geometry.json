@@ -4,10 +4,12 @@
     "Angle convention: degrees, clockwise from 12 o'clock, as on a clock face (2 o'clock is 60, 10 o'clock is 300).",
     "Wheel centres x and y, diameters and all contact angles are written for the view from player 1's side (x to the right, y downwards).",
     "Player 2 sees the mirror image, so the engine mirrors every angle (a becomes 360 minus a) for that side.",
-    "Contact angles between linked wheels are derived from the centres and diameters. linkOverrides can replace them per link."
+    "Contact angles between linked wheels are derived from the centres and diameters. linkOverrides can replace them per link.",
+    "Units: relative, wheel 5 has diameter 100. The origin is arbitrary; both presets put the centre of wheel 1 at x 100, y 30.",
+    "Optional values: maxRimGap (largest rim gap of a link as a fraction of the smaller radius, 0 when absent: linked wheels must touch), slotWidth (linear slot width in units; the angular tolerance of each wheel is then asin(slotWidth / diameter)), hubRadius, and per wheel slotTolerance (overrides the derived value), slotInner (inner end of the slot as a fraction of the radius, drawing only) and arrowAngle (start arrow, drawing only)."
   ],
   "formatVersion": 1,
-  "default": "best_estimate",
+  "default": "diagram_3",
   "presets": {
     "best_estimate": {
       "status": "estimate",
@@ -30,6 +32,37 @@
         { "id": 3, "diameter": 64, "x": 83.93, "y": 109.55, "startAngle": 0, "sideOffset": 90, "slotCount": 2, "keyStep": 15 },
         { "id": 4, "diameter": 88, "x": 143.65, "y": 156.54, "startAngle": 0, "sideOffset": 45, "slotCount": 4, "keyStep": 15 },
         { "id": 5, "diameter": 100, "x": 54.41, "y": 186.05, "startAngle": 0, "sideOffset": 36, "slotCount": 5, "keyStep": 12 }
+      ],
+      "links": [[1, 2], [2, 3], [2, 4], [3, 4], [3, 5], [4, 5]],
+      "linkOverrides": {}
+    },
+    "diagram_3": {
+      "status": "measured_from_diagram",
+      "_comment": [
+        "Wheel diameters, centres, slot layout, start angles, start arrows, slot width, slot depths and hub radius were MEASURED from Diagram 3 of the official rule sheet (Golden 1994 instructions), by circle fitting on a 300 dpi render of the scan. Precision about plus or minus 1.5 percent on radii and plus or minus 2 degrees on angles. Method and raw numbers: analysis/diagram3/.",
+        "This is a drawing in a rule sheet, not a measurement of a physical copy of the game.",
+        "Conversion: diagram pixels times 0.2979 (so that wheel 5 has diameter 100), relative to the centre of wheel 1, then plus 100 in x and plus 30 in y to follow the origin of best_estimate. x to the right, y downwards.",
+        "startAngle is the angle of one slot at the start position (arrows lined up). arrowAngle is the angle of the arrow printed on the wheel at the start position. slotInner is the inner end of the slot as a fraction of the wheel radius (0.5 for wheel 2 and 0.55 for wheel 4 are approximate).",
+        "The wheels do not touch: the rim gaps of the links are 5.0 to 7.5 units, 12 to 25 percent of the smaller radius. maxRimGap 0.3 is a validation limit, not a measurement.",
+        "slotWidth 15.5 is the measured linear slot width, the same on every wheel. The angular tolerance per wheel follows from it (about 14.6, 12.2, 14.7, 10.5 and 8.9 degrees). That a chip changes place while the gate lies inside the slot mouth is a modelling choice, not a measured fact.",
+        "UNKNOWN PLACEHOLDERS: the side offsets. The rule sheet shows one side only. The values are half a slot pitch per wheel (180, 60, 90, 45, 36), the same placeholders as in best_estimate.",
+        "ESTIMATED BY EYE, not measured: chuteAngles (left about 300, right about 65) and trayExitAngle (about 119).",
+        "Key steps 15, 15, 15, 15, 12 are the engine's choice (plan section 4.1), not taken from the diagram."
+      ],
+      "slotWidth": 15.5,
+      "hubRadius": 10.4,
+      "maxRimGap": 0.3,
+      "contactGapTolerance": 0.5,
+      "chuteWheel": 1,
+      "trayWheel": 5,
+      "chuteAngles": { "left": 300, "right": 65 },
+      "trayExitAngle": 119,
+      "wheels": [
+        { "id": 1, "diameter": 61.3, "x": 100, "y": 30, "startAngle": 145.0, "sideOffset": 180, "slotCount": 1, "keyStep": 15, "slotInner": 0.37, "arrowAngle": 358.8 },
+        { "id": 2, "diameter": 73.3, "x": 137.6, "y": 92.7, "startAngle": 103.3, "sideOffset": 60, "slotCount": 3, "keyStep": 15, "slotInner": 0.5, "arrowAngle": 46.3 },
+        { "id": 3, "diameter": 60.9, "x": 79.0, "y": 135.9, "startAngle": 90.0, "sideOffset": 90, "slotCount": 2, "keyStep": 15, "slotInner": 0.40, "arrowAngle": 315.2 },
+        { "id": 4, "diameter": 84.8, "x": 147.8, "y": 177.3, "startAngle": 85.3, "sideOffset": 45, "slotCount": 4, "keyStep": 15, "slotInner": 0.55, "arrowAngle": 51.2 },
+        { "id": 5, "diameter": 100.0, "x": 59.8, "y": 219.2, "startAngle": 50.2, "sideOffset": 36, "slotCount": 5, "keyStep": 12, "slotInner": 0.59, "arrowAngle": 313.4 }
       ],
       "links": [[1, 2], [2, 3], [2, 4], [3, 4], [3, 5], [4, 5]],
       "linkOverrides": {}

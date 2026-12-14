@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { createGame } from '../src/engine/game.js';
 import { resolvePreset, slotAngle } from '../src/engine/geometry.js';
 import { keyToAction, KEY_HINTS } from '../src/ui/keymap.js';
-import { parseQuery, defaultSettings, gameOptions, formatTime, ORDER_LABELS, VARIANT_LABELS } from '../src/ui/settings.js';
+import { parseQuery, defaultSettings, gameOptions, pickGeometry, geometryNote, formatTime, ORDER_LABELS, VARIANT_LABELS } from '../src/ui/settings.js';
 import {
   polar,
   viewRotation,
@@ -21,7 +21,8 @@ import {
 } from '../src/ui/transform.js';
 import { DEFAULT_TIMING, viewFromState, applyEvent, buildSteps, Animator } from '../src/ui/animation.js';
 import { STARTING_ORDERS, VARIANTS } from '../src/engine/setup.js';
-import { columnGeometry, miniGeometry, miniScript } from './helpers.js';
+import { loadGeometryFile } from '../src/engine/load-node.js';
+import { columnGeometry, miniGeometry, gapGeometry, miniScript } from './helpers.js';
 
 const near = (a, b, text) => assert.ok(Math.abs(a - b) < 1e-6, (text || 'value') + ': ' + a + ' is not ' + b);
 
@@ -105,8 +106,34 @@ test('settings: the query string picks order, variant and switches', () => {
   assert.equal(parseQuery('?dev=two_player').mode, 'two_player');
 });
 
+test('settings: the query string names a geometry preset, the page falls back to the default', () => {
+  assert.equal(parseQuery('').geometry, null);
+  assert.equal(parseQuery('?geometry=diagram_3').geometry, 'diagram_3');
+  assert.equal(parseQuery('?geometry=best_estimate&start=1').geometry, 'best_estimate');
+  const geometries = { default: 'b', presets: { a: miniGeometry(), b: columnGeometry() } };
+  assert.equal(pickGeometry(geometries, null).name, 'b');
+  assert.equal(pickGeometry(geometries, 'a').name, 'a');
+  assert.equal(pickGeometry(geometries, 'a').preset, geometries.presets.a);
+  assert.equal(pickGeometry(geometries, 'nope').name, 'b');
+  assert.equal(pickGeometry(geometries, 'toString').name, 'b');
+});
+
+test('settings: the note says what a preset is: measured from the diagram or a placeholder', () => {
+  const { file } = loadGeometryFile();
+  const measured = geometryNote('diagram_3', file.presets.diagram_3);
+  assert.ok(/measured from Diagram 3 of the rule sheet/.test(measured.short));
+  assert.ok(/unknown placeholder/.test(measured.short));
+  assert.ok(/not on a real copy/.test(measured.long) && /unknown placeholder/.test(measured.long) && /estimates/.test(measured.long));
+  const placeholder = geometryNote('best_estimate', file.presets.best_estimate);
+  assert.ok(/placeholder estimate \(preset "best_estimate"\)/.test(placeholder.short));
+  assert.ok(/not measured/.test(placeholder.long));
+  assert.notEqual(measured.label, placeholder.label);
+  // A preset without a known status is described as a placeholder.
+  assert.ok(/placeholder estimate/.test(geometryNote('mini', miniGeometry()).short));
+});
+
 test('settings: bad query values are ignored', () => {
-  const s = parseQuery('?order=9-9-9&variant=team&seed=abc&speed=0&start=0&dev=hot_seat');
+  const s = parseQuery('?order=9-9-9&variant=team&seed=abc&speed=0&start=0&dev=hot_seat&geometry=a%20b');
   assert.deepEqual(s, defaultSettings());
 });
 
@@ -330,6 +357,59 @@ test('transform: with derived contact angles both contact points of a link are t
     assert.equal(points.length, 2);
     near(points[0].x, points[1].x);
     near(points[0].y, points[1].y);
+  }
+});
+
+test('transform: a preset with a slot width gets chips that fit the slot, its hub, slot depth and arrows', () => {
+  const board = resolvePreset(gapGeometry());
+  const one = makeLayout(board, 0);
+  near(one.chipR, 4.5); // 90 percent of half the slot width of 10
+  near(one.pocketR, 5);
+  near(one.hubR, 3);
+  assert.deepEqual(one.wheels.map((w) => w.slotInner), [4, 10]); // 0.4 of 10 and 0.5 of 20
+  assert.deepEqual(one.wheels.map((w) => w.arrowAngle), [30, 300]);
+  // Player 2 sees the arrows mirrored.
+  assert.deepEqual(makeLayout(board, 1).wheels.map((w) => w.arrowAngle), [330, 60]);
+  // A chip in a slot lies inside the wheel and inside the slot.
+  const p = slotPosition(one, board, [0, 0], 1, 0);
+  near(Math.hypot(p.x - one.wheels[1].x, p.y - one.wheels[1].y), 15);
+  assert.ok(15 - one.chipR > one.wheels[1].slotInner);
+});
+
+test('transform: a preset without slot width is laid out as before', () => {
+  const layout = makeLayout(resolvePreset(columnGeometry()), 0);
+  near(layout.chipR, 5 * 0.26);
+  near(layout.pocketR, layout.chipR * 1.1);
+  near(layout.slotInset, layout.chipR * 1.1);
+  near(layout.hubR, layout.chipR * 0.72);
+  assert.deepEqual(layout.wheels.map((w) => w.slotInner), [null, null, null, null, null]);
+  assert.deepEqual(layout.wheels.map((w) => w.arrowAngle), [0, 0, 0, 0, 0]);
+});
+
+// The shipped presets, read from config/geometry.json on purpose: the chutes
+// and the tray are placed by the drawing code and must keep clear of the wheels.
+test('transform: in both shipped presets the chute and tray places keep clear of the wheels', () => {
+  const { file } = loadGeometryFile();
+  for (const [name, preset] of Object.entries(file.presets)) {
+    const board = resolvePreset(preset);
+    for (const sideIndex of [0, 1]) {
+      const layout = makeLayout(board, sideIndex);
+      const places = [];
+      for (const chute of ['left', 'right']) for (let i = 0; i < 5; i++) places.push(chutePosition(layout, chute, i));
+      for (let i = 0; i < 10; i++) places.push(trayPosition(layout, i));
+      for (const p of places) {
+        for (const w of layout.wheels) {
+          assert.ok(Math.hypot(p.x - w.x, p.y - w.y) >= w.r + layout.chipR, name + ' side ' + (sideIndex + 1) + ': a chip place overlaps wheel ' + w.id);
+        }
+      }
+      // Left chute on the left, right chute on the right, tray below the centre of the last wheel.
+      const top = layout.wheels[0];
+      assert.ok(chutePosition(layout, 'left', 4).x < top.x && chutePosition(layout, 'left', 4).y < top.y, name);
+      assert.ok(chutePosition(layout, 'right', 4).x > top.x && chutePosition(layout, 'right', 4).y < top.y, name);
+      assert.ok(trayPosition(layout, 0).y > layout.wheels[4].y, name);
+      // The tray is on the right for player 1 and on the left for player 2.
+      assert.equal(trayPosition(layout, 0).x > layout.wheels[4].x, sideIndex === 0, name);
+    }
   }
 });
 

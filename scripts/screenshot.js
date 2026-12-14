@@ -1,11 +1,13 @@
 // Developer check of the built page in a real browser (Chromium via Playwright).
 //
-//   npm run build && npm run screenshot [output directory]
+//   npm run build && npm run screenshot [output directory] [geometry preset]
 //
 // Opens dist/downfall.html, plays scripted games with simulated key presses,
 // saves screenshots and fails on any browser console error or failed check.
 // The key sequences are planned at run time by scripts/solver.js from
-// config/geometry.json, so they follow the geometry.
+// config/geometry.json, so they follow the geometry. Without a preset name
+// the default preset is checked; with one, the page is opened with that preset
+// in the address (geometry=name).
 // Playwright is not a dependency of this project: it must be installed on the
 // machine (the script only needs require('playwright') to work).
 
@@ -23,7 +25,10 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
 const outDir = resolve(process.argv[2] || process.env.DOWNFALL_SHOTS || join(tmpdir(), 'downfall-screenshots'));
-const pageUrl = pathToFileURL(OUTPUT).href;
+const { name: presetName, preset: presetValues } = loadPreset(process.argv[3] || process.env.DOWNFALL_GEOMETRY || undefined);
+const baseUrl = pathToFileURL(OUTPUT).href;
+// Address of the page with the options given, always naming the preset.
+const pageUrl = (query = '') => baseUrl + '?geometry=' + presetName + (query ? '&' + query : '');
 const problems = [];
 
 function check(condition, text) {
@@ -35,8 +40,7 @@ function check(condition, text) {
 }
 
 function plan(options, count, keepOrder) {
-  const { name, preset } = loadPreset();
-  const game = createGame({ geometry: preset, geometryName: name, mode: 'solo', ...options });
+  const game = createGame({ geometry: presetValues, geometryName: presetName, mode: 'solo', ...options });
   return keysToTray(game, count, { keepOrder });
 }
 
@@ -85,11 +89,19 @@ async function main() {
   });
 
   // 1. Start screen.
-  await page.goto(pageUrl);
+  await page.goto(pageUrl());
   await page.waitForFunction(() => window.Downfall);
   await shot('01-start-screen');
+  check(await page.evaluate((name) => window.Downfall.geometryName === name && document.querySelector('input[name="geometry"]:checked').value === name, presetName), 'the page uses the geometry preset "' + presetName + '" and ticks it on the start screen');
   check(await page.evaluate(() => !document.getElementById('start').hidden), 'the start screen is shown first');
   check(await page.evaluate(() => window.Downfall.soundStarted === false), 'no audio context before the first key press');
+  // G walks through the embedded presets and comes back to the first one.
+  const presetCount = await page.evaluate(() => document.querySelectorAll('input[name="geometry"]').length);
+  check(presetCount >= 2, 'the start screen offers ' + presetCount + ' geometry presets');
+  await page.keyboard.press('g');
+  check(await page.evaluate((name) => document.querySelector('input[name="geometry"]:checked').value !== name, presetName), 'key G ticks another geometry preset');
+  for (let i = 1; i < presetCount; i++) await page.keyboard.press('g');
+  check(await page.evaluate((name) => document.querySelector('input[name="geometry"]:checked').value === name, presetName), 'key G comes back to "' + presetName + '"');
   await page.keyboard.press('2');
   check(await page.evaluate(() => document.querySelector('input[name="order"]:checked').value === '5-4-3-2-1'), 'key 2 picks the order 5-4-3-2-1 on the start screen');
   await page.keyboard.press('1');
@@ -100,6 +112,7 @@ async function main() {
   check(s.soundStarted, 'the audio context exists after the first key press');
   check(await page.evaluate(() => window.Downfall.game.setup.startingOrder === '1-2-3-4-5' && window.Downfall.game.rules.mode === 'solo'), 'default order 1-2-3-4-5, solo mode');
   check(await page.evaluate(() => document.querySelectorAll('#board .chip').length === 10), 'ten chips are drawn (own side only)');
+  check(await page.evaluate((name) => window.Downfall.game.geometryName === name, presetName), 'the game runs on the preset "' + presetName + '"');
   await shot('02-game-start');
 
   // 2. Debug drawing.
@@ -143,7 +156,7 @@ async function main() {
   check(win.trayCount === 10, 'the planner finds a full standard game for this geometry (' + win.keys.length + ' key presses)');
   const firstChip = plan({}, 1, true).keys;
   // A picture of a chip on its way, in slow motion: stop at the first key that drops one.
-  await page.goto(pageUrl + '?start=1&speed=0.05');
+  await page.goto(pageUrl('start=1&speed=0.05'));
   await page.waitForFunction(() => window.Downfall && window.Downfall.game);
   let dropAt = -1;
   for (let i = 0; i < firstChip.length && dropAt < 0; i++) {
@@ -154,7 +167,7 @@ async function main() {
   check(await page.evaluate(() => window.Downfall.view.transit !== null), 'a chip is drawn on its way between two places (slow motion)');
   await shot('05-chip-leaving-chute');
   // Back to normal speed for the whole walk.
-  await page.goto(pageUrl + '?start=1');
+  await page.goto(pageUrl('start=1'));
   await page.waitForFunction(() => window.Downfall && window.Downfall.game);
   const before = Date.now();
   await press(firstChip);
@@ -193,7 +206,7 @@ async function main() {
   check(await page.evaluate(() => document.querySelector('#board .banner').getAttribute('visibility') === 'hidden'), 'the banner is gone after undo');
 
   // 6. Loss: reverse order, the first chip to arrive is a 5.
-  await page.goto(pageUrl + '?order=54321&start=1&fast=1');
+  await page.goto(pageUrl('order=54321&start=1&fast=1'));
   await page.waitForFunction(() => window.Downfall && window.Downfall.game);
   const lose = plan({ startingOrder: '5-4-3-2-1' }, 1, false).keys;
   await press(lose);
@@ -216,14 +229,14 @@ async function main() {
   check(/game is over/.test(s.message), 'keys after the end are refused with a message');
 
   // 7. Third starting order and the beginner variant from the query string.
-  await page.goto(pageUrl + '?order=mixed&variant=beginner&start=1&fast=1');
+  await page.goto(pageUrl('order=mixed&variant=beginner&start=1&fast=1'));
   await page.waitForFunction(() => window.Downfall && window.Downfall.game);
   check(await page.evaluate(() => window.Downfall.game.setup.startingOrder === '5-5-3-3-1/4-4-2-2-1' && window.Downfall.game.rules.variant === 'beginner'), 'query string picks the third order and the beginner variant');
   await press(['1']);
   await shot('11-mixed-order');
 
   // 8. Locked wheel (developer view with two players, the only place a lock exists so far).
-  await page.goto(pageUrl + '?dev=two_player&start=1&fast=1');
+  await page.goto(pageUrl('dev=two_player&start=1&fast=1'));
   await page.waitForFunction(() => window.Downfall && window.Downfall.game);
   await press(['4', 'ArrowRight', 'ArrowLeft', 'Enter', '4']);
   s = await info();
@@ -233,7 +246,7 @@ async function main() {
 
   // 9. Other window sizes.
   await page.setViewportSize({ width: 1024, height: 640 });
-  await page.goto(pageUrl + '?start=1&fast=1');
+  await page.goto(pageUrl('start=1&fast=1'));
   await page.waitForFunction(() => window.Downfall && window.Downfall.game);
   await press(['2']);
   await shot('13-small-window');
@@ -241,13 +254,18 @@ async function main() {
   await press(['ArrowRight']);
   await shot('14-narrow-window');
 
+  // 10. An unknown preset name in the address falls back to the default of the build.
+  await page.goto(baseUrl + '?geometry=no_such_preset&start=1&fast=1');
+  await page.waitForFunction(() => window.Downfall && window.Downfall.game);
+  check(await page.evaluate(() => window.Downfall.geometryName === JSON.parse(document.getElementById('geometry').textContent).default), 'an unknown preset name falls back to the default preset');
+
   await browser.close();
   if (problems.length > 0) {
     console.log('\n' + problems.length + ' problem(s):');
     for (const p of problems) console.log('  ' + p);
     process.exit(1);
   }
-  console.log('\nall checks passed, no console errors, screenshots in ' + outDir);
+  console.log('\nall checks passed for preset "' + presetName + '", no console errors, screenshots in ' + outDir);
 }
 
 main().catch((err) => {

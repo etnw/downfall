@@ -9,8 +9,11 @@ import { norm } from '../engine/angles.js';
 import { slotAngle, ownViewAngle, chuteAngle } from '../engine/geometry.js';
 import { CHIPS_PER_COLOUR, CHIPS_PER_PLAYER } from '../engine/setup.js';
 
-// The config has no chip size. The drawing uses a share of the smallest wheel.
+// The config has no chip size. The drawing uses a share of the smallest wheel,
+// or, when the preset gives a linear slot width, a share of that width so the
+// chip fits in the slot.
 export const CHIP_RATIO = 0.26;
+export const CHIP_IN_SLOT = 0.9;
 export const TRAY_COLUMNS = 5;
 
 // Point at a clock angle (degrees, clockwise from 12 o'clock) and a distance from a centre.
@@ -40,15 +43,29 @@ export function makeLayout(board, sideIndex) {
   const lo = Math.min(...board.wheels.map((w) => w.x - w.radius));
   const hi = Math.max(...board.wheels.map((w) => w.x + w.radius));
   const viewX = (x) => (sideIndex === 0 ? x : lo + hi - x);
-  const chipR = Math.min(...board.wheels.map((w) => w.radius)) * CHIP_RATIO;
-  const wheels = board.wheels.map((w) => ({ id: w.id, x: viewX(w.x), y: w.y, r: w.radius, slotCount: w.slotCount }));
+  const slotWidth = board.slotWidth || null;
+  const chipR = slotWidth ? (slotWidth / 2) * CHIP_IN_SLOT : Math.min(...board.wheels.map((w) => w.radius)) * CHIP_RATIO;
+  const pocketR = slotWidth ? slotWidth / 2 : chipR * 1.1;
+  const wheels = board.wheels.map((w) => ({
+    id: w.id,
+    x: viewX(w.x),
+    y: w.y,
+    r: w.radius,
+    slotCount: w.slotCount,
+    // Inner end of a drawn slot as a distance from the centre. null: the old
+    // drawing, a round pocket at the rim.
+    slotInner: slotWidth && w.slotInner ? w.slotInner * w.radius : null,
+    // Where the wheel's arrow points at the start position, own view.
+    arrowAngle: ownViewAngle(sideIndex, w.arrowAngle || 0),
+  }));
 
   const layout = {
     sideIndex,
     chipR,
-    pocketR: chipR * 1.1,
-    // Distance of a slot centre from the wheel centre: the pocket touches the rim.
-    slotInset: chipR * 1.1,
+    pocketR,
+    // A chip in a slot sits at the rim end: its place is this far inside the rim.
+    slotInset: pocketR,
+    hubR: board.hubRadius || chipR * 0.72,
     chuteGap: chipR * 1.25,
     chuteSpacing: chipR * 2.1,
     traySpacing: chipR * 2.15,

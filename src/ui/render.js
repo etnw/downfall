@@ -57,8 +57,7 @@ function arcPath(w, r, a, b) {
 // ui: { selected (wheel id or null), locked (list of wheel ids), debug, banner ({ kind, title, lines } or null) }
 export function createRenderer(svg, { board, sideIndex, chips }) {
   const layout = makeLayout(board, sideIndex);
-  const { chipR, pocketR } = layout;
-  const hubR = chipR * 0.72;
+  const { chipR, pocketR, hubR } = layout;
   const zeros = board.wheels.map(() => 0);
   while (svg.firstChild) svg.removeChild(svg.firstChild);
   const vb = layout.viewBox;
@@ -77,6 +76,17 @@ export function createRenderer(svg, { board, sideIndex, chips }) {
   for (const chute of ['left', 'right']) {
     const a = chutePosition(layout, chute, -0.45);
     const b = chutePosition(layout, chute, CHIPS_PER_COLOUR - 1 + 0.15);
+    for (const cls of ['chute-edge', 'chute-floor']) {
+      el(svg, 'line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: cls, 'stroke-width': cls === 'chute-edge' ? chipR * 2.7 : chipR * 2.35 }, frame);
+    }
+  }
+
+  // Links with a rim gap: a short channel along the centre line, so that the
+  // way of a chip across the gap can be seen. The wheels cover its ends.
+  for (const l of board.links) {
+    if (!(l.gap > board.contactGapTolerance)) continue;
+    const a = layout.wheels[l.from];
+    const b = layout.wheels[l.to];
     for (const cls of ['chute-edge', 'chute-floor']) {
       el(svg, 'line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: cls, 'stroke-width': cls === 'chute-edge' ? chipR * 2.7 : chipR * 2.35 }, frame);
     }
@@ -118,22 +128,33 @@ export function createRenderer(svg, { board, sideIndex, chips }) {
       const p = polar(w.x, w.y, w.r * 0.5, a);
       el(svg, 'circle', { cx: p.x, cy: p.y, r: 0.6, class: 'wheel-dot' }, rot);
     }
-    // Slots: a pocket that opens to the rim, drawn at 12 o'clock and turned into place.
+    // Slots, drawn at 12 o'clock and turned into place. Both forms are open to the rim.
     for (let s = 0; s < w.slotCount; s++) {
       const angle = slotAngle(board, zeros, sideIndex, i, s);
       const pocket = el(svg, 'g', { transform: 'rotate(' + fmt(angle) + ' ' + fmt(w.x) + ' ' + fmt(w.y) + ')', class: 'pocket' }, rot);
-      el(svg, 'rect', { x: w.x - pocketR, y: w.y - w.r - 1, width: pocketR * 2, height: layout.slotInset + 1 }, pocket);
-      el(svg, 'circle', { cx: w.x, cy: w.y - (w.r - layout.slotInset), r: pocketR }, pocket);
+      if (w.slotInner !== null) {
+        // Preset with a linear slot width and a slot depth: a channel of that
+        // width from the rim to the inner end, which is round.
+        const round = Math.min(w.r, w.slotInner + pocketR);
+        el(svg, 'rect', { x: w.x - pocketR, y: w.y - w.r - 1, width: pocketR * 2, height: w.r + 1 - round }, pocket);
+        el(svg, 'circle', { cx: w.x, cy: w.y - round, r: pocketR }, pocket);
+      } else {
+        // No slot shape in the preset: a round pocket at the rim.
+        el(svg, 'rect', { x: w.x - pocketR, y: w.y - w.r - 1, width: pocketR * 2, height: layout.slotInset + 1 }, pocket);
+        el(svg, 'circle', { cx: w.x, cy: w.y - (w.r - layout.slotInset), r: pocketR }, pocket);
+      }
     }
-    // The wheel's arrow. It points to 12 o'clock at the start position.
+    // The wheel's arrow, drawn at 12 o'clock and turned to its start angle
+    // (12 o'clock when the preset gives none).
     const tip = w.y - hubR - chipR * 0.85;
     const base = w.y - hubR - chipR * 0.15;
     const half = chipR * 0.42;
     const arrow = 'M' + fmt(w.x) + ' ' + fmt(tip) + ' L' + fmt(w.x + half) + ' ' + fmt(base) + ' L' + fmt(w.x - half) + ' ' + fmt(base) + ' Z';
-    el(svg, 'path', { d: arrow, class: 'wheel-arrow' }, rot);
+    const arrowTurn = 'rotate(' + fmt(w.arrowAngle) + ' ' + fmt(w.x) + ' ' + fmt(w.y) + ')';
+    el(svg, 'path', { d: arrow, class: 'wheel-arrow', transform: arrowTurn }, rot);
     el(svg, 'circle', { cx: w.x, cy: w.y, r: w.r, class: 'wheel-rim' }, group);
     // The frame's mark: an outline that the wheel's arrow fills at the start position.
-    el(svg, 'path', { d: arrow, class: 'frame-arrow' }, group);
+    el(svg, 'path', { d: arrow, class: 'frame-arrow', transform: arrowTurn }, group);
     const ring = el(svg, 'circle', { cx: w.x, cy: w.y, r: w.r - 1.3, class: 'select-ring' }, group);
     const lock = el(svg, 'g', { class: 'lock' }, group);
     el(svg, 'circle', { cx: w.x, cy: w.y, r: w.r, fill: 'url(#lock-hatch)' }, lock);
@@ -162,7 +183,8 @@ export function createRenderer(svg, { board, sideIndex, chips }) {
   const debug = el(svg, 'g', { class: 'debug' }, svg);
   for (const p of contactPoints(layout, board)) {
     const w = layout.wheels[p.wheel];
-    el(svg, 'path', { d: arcPath(w, w.r - 0.8, p.angle - board.slotTolerance, p.angle + board.slotTolerance), class: 'debug-arc debug-' + p.kind }, debug);
+    const tolerance = board.wheels[p.wheel].tolerance;
+    el(svg, 'path', { d: arcPath(w, w.r - 0.8, p.angle - tolerance, p.angle + tolerance), class: 'debug-arc debug-' + p.kind }, debug);
     el(svg, 'circle', { cx: p.x, cy: p.y, r: 1.5, class: 'debug-dot debug-' + p.kind }, debug);
   }
   const angleLabels = layout.wheels.map((w) => el(svg, 'text', {

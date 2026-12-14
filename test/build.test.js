@@ -72,64 +72,90 @@ test('build: all engine modules and interface modules are inside, the Node loade
   assert.equal(page.modules[page.modules.length - 1], 'src/ui/main.js', 'the entry runs last');
 });
 
-test('build: the default geometry preset of the config file is embedded, value for value', () => {
+// The page used to hold only the default preset as { name, preset }. Since the
+// preset can be chosen on the page (geometry=name in the address, or the start
+// screen), every preset is embedded as { default, presets }.
+test('build: every geometry preset of the config file is embedded, value for value', () => {
   const embedded = embeddedGeometry(page.html);
-  assert.equal(embedded.name, config.default);
+  assert.deepEqual(Object.keys(embedded).sort(), ['default', 'presets']);
+  assert.equal(embedded.default, config.default);
   assert.equal(page.presetName, config.default);
-  assert.deepEqual(embedded.preset, config.presets[config.default]);
-  assert.equal(embedded.preset.wheels.length, 5);
-  assert.deepEqual(embedded.preset.wheels.map((w) => w.keyStep), config.presets[config.default].wheels.map((w) => w.keyStep));
-  // Only the shipped preset, not the whole file.
-  assert.deepEqual(Object.keys(embedded).sort(), ['name', 'preset']);
+  assert.deepEqual(page.presetNames, Object.keys(config.presets));
+  assert.deepEqual(Object.keys(embedded.presets), ['best_estimate', 'diagram_3']);
+  assert.deepEqual(embedded.presets, config.presets);
+  for (const name of Object.keys(config.presets)) assert.equal(embedded.presets[name].wheels.length, 5);
+});
+
+test('build: the default preset is chosen by the config file', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'downfall-geometry-'));
+  for (const name of Object.keys(config.presets)) {
+    const edited = structuredClone(config);
+    edited.default = name;
+    const path = join(dir, name + '.json');
+    writeFileSync(path, JSON.stringify(edited));
+    const other = buildPage({ geometryPath: path });
+    assert.equal(other.presetName, name);
+    assert.equal(embeddedGeometry(other.html).default, name);
+    assert.deepEqual(embeddedGeometry(other.html).presets, config.presets);
+  }
 });
 
 test('build: editing the geometry file changes the next build', () => {
   const dir = mkdtempSync(join(tmpdir(), 'downfall-geometry-'));
   const edited = structuredClone(config);
-  edited.presets[edited.default].wheels[4].keyStep = 24;
-  edited.presets[edited.default].slotTolerance = 7;
+  edited.presets.diagram_3.wheels[4].keyStep = 24;
+  edited.presets.best_estimate.slotTolerance = 7;
   const path = join(dir, 'geometry.json');
   writeFileSync(path, JSON.stringify(edited));
   const other = buildPage({ geometryPath: path });
   const embedded = embeddedGeometry(other.html);
-  assert.equal(embedded.preset.wheels[4].keyStep, 24);
-  assert.equal(embedded.preset.slotTolerance, 7);
+  assert.equal(embedded.presets.diagram_3.wheels[4].keyStep, 24);
+  assert.equal(embedded.presets.best_estimate.slotTolerance, 7);
   assert.notEqual(other.html, page.html);
 });
 
 test('build: an invalid geometry file stops the build', () => {
   const dir = mkdtempSync(join(tmpdir(), 'downfall-geometry-'));
   const broken = structuredClone(config);
-  broken.presets[broken.default].wheels[1].x += 30; // wheels 1 and 2 no longer touch
+  broken.presets.best_estimate.wheels[1].x += 30; // wheels 1 and 2 no longer touch
   const path = join(dir, 'geometry.json');
   writeFileSync(path, JSON.stringify(broken));
   assert.throws(() => buildPage({ geometryPath: path }), GeometryError);
+  // A preset that is not the default stops the build too, and so does a gap that is too wide.
+  const wide = structuredClone(config);
+  wide.presets.diagram_3.wheels[1].x += 30;
+  writeFileSync(path, JSON.stringify(wide));
+  assert.throws(() => buildPage({ geometryPath: path }), (err) => err instanceof GeometryError && /rim gap/.test(err.message));
 });
 
 test('build: the same sources give the same page', () => {
   assert.equal(buildPage().html, page.html);
 });
 
-test('build: the page says that the geometry is a placeholder and lists the keys', () => {
+test('build: the page can say what each geometry is, offers the choice and lists the keys', () => {
   assert.ok(/placeholder estimate/.test(page.html));
+  assert.ok(/measured from Diagram 3 of the rule sheet/.test(page.html));
+  assert.ok(/unknown placeholder/.test(page.html));
+  assert.ok(/id="geometry-options"/.test(page.html));
   assert.ok(/id="hints"/.test(page.html));
   assert.ok(/aria-live="polite"/.test(page.html));
 });
 
-test('build: the bundled engine plays a whole game with the embedded geometry', () => {
+test('build: the bundled engine plays a whole game with each embedded geometry', () => {
   // Open the bundle up so that the test can reach the modules inside.
   const { code } = bundle();
   const opened = code.replace(/\}\)\(\);$/, 'return __modules; })();');
   assert.notEqual(opened, code);
   const modules = vm.runInNewContext(opened, { structuredClone, URLSearchParams });
   const { createGame } = modules['src/engine/game.js'];
-  const { name, preset } = embeddedGeometry(page.html);
-  const game = createGame({ geometry: preset, geometryName: name, mode: 'solo' });
-  const plan = keysToTray(game, 10, { keepOrder: true });
-  assert.equal(plan.trayCount, 10);
-  assert.equal(playKeys(game, plan.keys), true);
-  assert.equal(game.result.winner, 1);
-  assert.equal(game.result.reason, 'finished');
+  for (const [name, preset] of Object.entries(embeddedGeometry(page.html).presets)) {
+    const game = createGame({ geometry: preset, geometryName: name, mode: 'solo' });
+    const plan = keysToTray(game, 10, { keepOrder: true });
+    assert.equal(plan.trayCount, 10, name);
+    assert.equal(playKeys(game, plan.keys), true, name);
+    assert.equal(game.result.winner, 1, name);
+    assert.equal(game.result.reason, 'finished', name);
+  }
 });
 
 test('build: imports become lookups and exports become the returned object', () => {
