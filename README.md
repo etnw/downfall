@@ -25,7 +25,7 @@ You play solo practice: your side of the frame with two chutes of five chips eac
 | Key | Action |
 |---|---|
 | 1 to 5 | Select a wheel |
-| Left, Right | Turn the selected wheel by one step (15 degrees for wheels 1 to 4, 12 degrees for wheel 5, from the geometry file). Right is clockwise as you see the wheel. Keys repeat when held. |
+| Left, Right | Turn the selected wheel by one step (10 degrees for wheels 1 to 4, 9 degrees for wheel 5, from the geometry file). Right is clockwise as you see the wheel. Keys repeat when held. |
 | Enter | End the turn. Needed before another wheel can be chosen. |
 | Z, Ctrl+Z, Cmd+Z | Undo one step, as far back as the start of the game |
 | Shift+Z, Ctrl+Y, Cmd+Shift+Z | Redo |
@@ -69,7 +69,7 @@ What `diagram_3` knows and does not know:
 - The slots have the same linear width on every wheel (15.5 units) and are open to the rim.
 - Estimated by eye, not measured: the two chute entry angles on wheel 1 (about 300 and 65 degrees) and the tray exit on wheel 5 (about 119 degrees).
 - Unknown: the side offsets, that is how the slots of player 2's side are shifted against player 1's side. The rule sheet shows one side only. The preset uses half a slot pitch per wheel, the same placeholder as `best_estimate`.
-- The key steps (15, 15, 15, 15, 12 degrees) are a choice of this program, not taken from the rule sheet.
+- The key steps (10, 10, 10, 10, 9 degrees) are a choice of this program, not taken from the rule sheet. 10 divides the slot pitch of wheels 1 to 4 (360, 120, 180 and 90 degrees). Wheel 5 has a pitch of 72 degrees, so it uses 9 (8 steps per slot). Both presets use these steps. The plan file still names the earlier 15 and 12.
 - When exactly a chip changes place is a model, not a measurement, see "Slot width, tolerance and rim gaps" below.
 
 ### Not built yet
@@ -146,7 +146,7 @@ Needs Node 18 or newer. No packages to install.
 npm test
 ```
 
-This runs `node --test test/*.test.js` with the built-in test runner. The engine tests use small hand-made geometries with exact angles (`test/helpers.js`), one of them with a rim gap and a linear slot width, so they do not depend on the values of the config file. Tests that read `config/geometry.json` do so on purpose: `test/solver.test.js` and `test/build.test.js` (both presets are playable and embedded), and some tests in `test/geometry.test.js`, `test/history.test.js` and `test/ui.test.js` that check the shipped presets themselves.
+This runs `node --test test/*.test.js` with the built-in test runner. The engine tests use small hand-made geometries with exact angles (`test/helpers.js`), one of them with a rim gap and a linear slot width, so they do not depend on the values of the config file. Tests that read `config/geometry.json` do so on purpose: `test/solver.test.js` and `test/build.test.js` (both presets are playable and embedded), and some tests in `test/geometry.test.js`, `test/rules.test.js`, `test/history.test.js` and `test/ui.test.js` that check the shipped presets themselves.
 
 ### What the engine exposes
 

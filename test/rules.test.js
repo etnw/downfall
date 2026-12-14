@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import { createGame, wheelStatus, lastChipOnTrayWheel } from '../src/engine/index.js';
 import { columnGeometry, miniGeometry, playTurn, press, wiggle, putChip, trayChip, ofType } from './helpers.js';
+import { loadGeometryFile } from '../src/engine/load-node.js';
 
 // Player 1 has nine chips in the tray (in order) and the last one in wheel 5.
 function lastChipSetup(game) {
@@ -48,7 +49,9 @@ test('turn flow: select a wheel, turn it, end the turn', () => {
   assert.equal(game.currentPlayer, 2);
 });
 
-test('key steps come from the geometry: 15 degrees for wheels 1 to 4, 12 for wheel 5', () => {
+// The hand-made column geometry keeps its own steps (15 and 12). The shipped
+// presets use 10 and 9, see the next test.
+test('key steps come from the geometry: here 15 degrees for wheels 1 to 4, 12 for wheel 5', () => {
   const game = createGame({ geometry: columnGeometry(), mode: 'solo' });
   for (const [wheel, step] of [[1, 15], [2, 15], [3, 15], [4, 15], [5, 12]]) {
     game.selectWheel(wheel);
@@ -56,6 +59,23 @@ test('key steps come from the geometry: 15 degrees for wheels 1 to 4, 12 for whe
     assert.equal(ofType(r.events, 'wheel_rotated').length, step);
     assert.equal(game.getState().wheels[wheel - 1], step);
     game.endTurn();
+  }
+});
+
+test('shipped presets: one key press turns wheels 1 to 4 by 10 degrees and wheel 5 by 9', () => {
+  const { file } = loadGeometryFile();
+  for (const [name, preset] of Object.entries(file.presets)) {
+    const game = createGame({ geometry: preset, geometryName: name, mode: 'solo' });
+    assert.deepEqual(game.geometryWarnings, [], name);
+    for (const [wheel, step] of [[1, 10], [2, 10], [3, 10], [4, 10], [5, 9]]) {
+      game.selectWheel(wheel);
+      const r = game.turn('right');
+      assert.equal(ofType(r.events, 'wheel_rotated').length, step, name + ' wheel ' + wheel);
+      assert.equal(game.getState().wheels[wheel - 1], step);
+      // A whole number of steps per slot pitch: 36, 12, 18, 9 and 8.
+      assert.equal((360 / preset.wheels[wheel - 1].slotCount) % step, 0);
+      game.endTurn();
+    }
   }
 });
 

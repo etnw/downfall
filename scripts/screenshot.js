@@ -127,14 +127,15 @@ async function main() {
   check(s.selected === 3 && await page.evaluate(() => document.querySelectorAll('#board .wheel.selected').length === 1), 'key 3 selects wheel 3 and marks it');
   await press(['ArrowRight']);
   s = await info();
-  check(s.wheels[2] === 15, 'Right turns wheel 3 by its key step of 15 degrees');
+  const steps = presetValues.wheels.map((w) => w.keyStep);
+  check(s.wheels[2] === steps[2], 'Right turns wheel 3 by its key step of ' + steps[2] + ' degrees');
   await press(['5']);
   s = await info();
   check(s.selected === 3 && /already turned/.test(s.message), 'another wheel is refused until the turn ends, with a message');
   await shot('04-wheel-selected');
   await press(['ArrowLeft', 'Enter', '5', 'ArrowRight']);
   s = await info();
-  check(s.wheels[4] === 12 && s.turn === 2, 'Enter ends the turn, wheel 5 turns by 12 degrees');
+  check(s.wheels[4] === steps[4] && s.turn === 2, 'Enter ends the turn, wheel 5 turns by ' + steps[4] + ' degrees');
   await press(['z', 'z', 'z', 'z', 'z', 'z', 'z']);
   s = await info();
   check(s.history === 0 && s.turn === 1 && s.wheels.every((a) => a === 0), 'Z undoes back to the start of the game');
