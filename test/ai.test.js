@@ -1,8 +1,9 @@
 // The computer opponent (src/ai): the policy interface, what a level is
 // allowed to know, legal moves, determinism and whole headless games.
-// Only the easy level is built. Tests that are about "easy and medium" run
-// over every built level that knows the own side only, so medium is covered
-// as soon as it is added.
+// Changed when medium and hard were added (moved here from the measurement
+// lab): the first version of this file had easy only and checked that the
+// other two could not be made. Tests about "easy and medium" run over every
+// built level that knows the own side only.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,7 +15,8 @@ import { LEVELS, isBuilt, levelInfo, createPolicy, viewFor, turnActions, applyTu
 import { ownSideView, fullView } from '../src/ai/view.js';
 import { stateFromView, legalWheelsOf, afterSteps } from '../src/ai/sim.js';
 import { positionSeed } from '../src/ai/easy.js';
-import { putChip } from './helpers.js';
+import { DEFAULT_PARAMS } from '../src/ai/search.js';
+import { putChip, trayChip } from './helpers.js';
 
 const { file } = loadGeometryFile();
 const DEFAULT = file.default;
@@ -60,18 +62,26 @@ function safeStepExists(log) {
 
 // ---- the interface ----
 
-test('policy interface: easy is built, medium and hard are listed as not built and cannot be made', () => {
+test('policy interface: easy, medium and hard are built, an unknown level cannot be made', () => {
   assert.deepEqual(LEVELS.map((l) => l.id), ['easy', 'medium', 'hard']);
-  assert.deepEqual(LEVELS.filter((l) => isBuilt(l.id)).map((l) => l.id), ['easy']);
+  // Changed: medium and hard were listed as not built at first.
+  assert.deepEqual(LEVELS.filter((l) => isBuilt(l.id)).map((l) => l.id), ['easy', 'medium', 'hard']);
   assert.deepEqual(LEVELS.map((l) => l.knows), ['own', 'own', 'both']);
-  for (const level of LEVELS) assert.ok(level.label);
-  const policy = createPolicy('easy', { seed: 3 });
-  assert.equal(policy.level, 'easy');
-  assert.equal(typeof policy.chooseTurn, 'function');
-  assert.throws(() => createPolicy('medium', { seed: 3 }), /not built/);
-  assert.throws(() => createPolicy('hard'), /not built/);
+  for (const level of LEVELS) {
+    assert.ok(level.label);
+    const policy = createPolicy(level.id, { seed: 3 });
+    assert.equal(policy.level, level.id);
+    assert.equal(typeof policy.chooseTurn, 'function');
+  }
   assert.throws(() => createPolicy('nonsense'), /not built/);
   assert.equal(levelInfo('nonsense'), null);
+  // The numbers of the search are those of the lab, and can be replaced.
+  assert.deepEqual(createPolicy('hard').params, DEFAULT_PARAMS);
+  assert.equal(createPolicy('medium', { params: { epsilon: 0 } }).params.epsilon, 0);
+  assert.equal(createPolicy('medium', { params: { epsilon: 0 } }).params.beam, DEFAULT_PARAMS.beam);
+  // Hard cannot be run on a view without the other side.
+  const game = newGame();
+  assert.throws(() => createPolicy('hard').chooseTurn(viewFor('easy', game, 1)), /both sides/);
 });
 
 test('policy interface: a turn is a wheel and key steps, and becomes select, turn steps and end', () => {
@@ -149,8 +159,7 @@ test('information: the other side follows from the known start and the visible w
 });
 
 test('information: two games that differ only in the chips of the other side get the same choices from easy and medium', () => {
-  // Only built levels can be run: this covers easy now and medium when it is added.
-  assert.ok(OWN_SIDE_LEVELS.includes('easy'));
+  assert.deepEqual(OWN_SIDE_LEVELS, ['easy', 'medium']);
   for (const level of OWN_SIDE_LEVELS) {
     for (const computer of [1, 2]) {
       const human = other(computer);
@@ -167,7 +176,9 @@ test('information: two games that differ only in the chips of the other side get
       const rng = makeRng(77);
       let choices = 0;
       let differed = false;
-      while (!a.isOver && !b.isOver && a.state.turnNumber <= 120) {
+      // The search of medium takes longer per turn: fewer turns are compared.
+      const lastTurn = level === 'easy' ? 120 : 50;
+      while (!a.isOver && !b.isOver && a.state.turnNumber <= lastTurn) {
         assert.equal(a.currentPlayer, b.currentPlayer);
         let turnA;
         let turnB;
@@ -185,7 +196,7 @@ test('information: two games that differ only in the chips of the other side get
         if (JSON.stringify(a.state.sides[human - 1]) !== JSON.stringify(b.state.sides[human - 1])) differed = true;
         assert.deepEqual(a.state.sides[computer - 1], b.state.sides[computer - 1], 'the own side is the same in both games');
       }
-      assert.ok(choices >= 20, choices + ' choices compared');
+      assert.ok(choices >= 20, choices + ' choices of ' + level + ' compared');
       assert.ok(differed, 'the other side really differs');
     }
   }
@@ -215,19 +226,25 @@ test('simulation: the own side simulated without the other chips equals the engi
 // ---- determinism ----
 
 test('determinism: the same view and seed give the same turn, and the view is not changed', () => {
-  const game = newGame({ startingOrder: '5-4-3-2-1' });
-  const rng = makeRng(3);
-  const policy = createPolicy('easy', { seed: 42 });
-  for (let n = 0; n < 40 && !game.isOver; n++) {
-    const player = game.currentPlayer;
-    const view = viewFor('easy', game, player);
-    const copy = structuredClone({ ...view, board: null });
-    const turn = policy.chooseTurn(view);
-    assert.deepEqual({ ...view, board: null }, copy, 'the policy leaves its view alone');
-    // Asked again, and asked by a new policy with the same seed: the same turn.
-    assert.deepEqual(policy.chooseTurn(viewFor('easy', game, player)), turn);
-    assert.deepEqual(createPolicy('easy', { seed: 42 }).chooseTurn(viewFor('easy', game, player)), turn);
-    applyTurn(game, n % 2 === 0 ? turn : randomTurn(game, rng));
+  for (const { id: level } of LEVELS) {
+    const game = newGame({ startingOrder: '5-4-3-2-1' });
+    const rng = makeRng(3);
+    const policy = createPolicy(level, { seed: 42 });
+    let differs = false;
+    for (let n = 0; n < (level === 'easy' ? 40 : 16) && !game.isOver; n++) {
+      const player = game.currentPlayer;
+      const view = viewFor(level, game, player);
+      const copy = structuredClone({ ...view, board: null });
+      const turn = policy.chooseTurn(view);
+      assert.deepEqual({ ...view, board: null }, copy, level + ' leaves its view alone');
+      // Asked again, and asked by a new policy with the same seed: the same turn.
+      assert.deepEqual(policy.chooseTurn(viewFor(level, game, player)), turn);
+      assert.deepEqual(createPolicy(level, { seed: 42 }).chooseTurn(viewFor(level, game, player)), turn);
+      if (JSON.stringify(createPolicy(level, { seed: 43 }).chooseTurn(viewFor(level, game, player))) !== JSON.stringify(turn)) differs = true;
+      applyTurn(game, n % 2 === 0 ? turn : randomTurn(game, rng));
+    }
+    // Medium and hard draw from the seed in one turn of ten and to break ties.
+    if (level !== 'easy') assert.ok(differs, level + ': another seed gives another turn somewhere');
   }
 });
 
@@ -251,24 +268,27 @@ const RULE_SETS = [
   { startingOrder: '5-5-3-3-1/4-4-2-2-1' },
 ];
 
-test('legal moves: easy never makes a move the engine refuses, against a player who turns at random', () => {
+// Easy on both presets with every rule set. Medium and hard, whose search
+// takes longer, on the default preset with shorter games.
+for (const { id: level } of LEVELS) test('legal moves: ' + level + ' never makes a move the engine refuses, against a player who turns at random', () => {
   let easyTurns = 0;
   let games = 0;
-  for (const preset of Object.keys(file.presets)) {
+  const lastTurn = level === 'easy' ? 70 : 24;
+  for (const preset of level === 'easy' ? Object.keys(file.presets) : [DEFAULT]) {
     RULE_SETS.forEach((rules, i) => {
       const computer = 1 + (i % 2);
       const game = newGame({ ...rules, firstPlayer: 1 + ((i + (preset === DEFAULT ? 1 : 0)) % 2) }, preset);
-      const policy = createPolicy('easy', { seed: 100 + i });
+      const policy = createPolicy(level, { seed: 100 + i });
       const rng = makeRng(200 + i);
       games += 1;
-      while (!game.isOver && game.state.turnNumber <= 70) {
+      while (!game.isOver && game.state.turnNumber <= lastTurn) {
         const player = game.currentPlayer;
         if (player !== computer) {
           assert.equal(applyTurn(game, randomTurn(game, rng)).ok, true);
           continue;
         }
         const log = game.exportLog();
-        const turn = policy.chooseTurn(viewFor('easy', game, player));
+        const turn = policy.chooseTurn(viewFor(level, game, player));
         assertTurnShape(turn, game);
         // The wheel is legal without a penalty: never the wheel the other
         // player just turned (but for the wheel 5 exception), never a fourth
@@ -279,11 +299,12 @@ test('legal moves: easy never makes a move the engine refuses, against a player 
         assert.equal(r.events.some((e) => e.type === 'penalty'), false);
         easyTurns += 1;
         // It does not put an own chip into the tray out of order while a safe step exists.
-        if (game.isOver && game.result.loser === computer) assert.equal(safeStepExists(log), false, 'easy lost by its own turn although a safe step existed');
+        if (game.isOver && game.result.loser === computer) assert.equal(safeStepExists(log), false, level + ' lost by its own turn although a safe step existed');
       }
     });
   }
-  assert.ok(games === 14 && easyTurns > 300, easyTurns + ' turns of easy in ' + games + ' games');
+  if (level === 'easy') assert.ok(games === 14 && easyTurns > 300, easyTurns + ' turns of easy in ' + games + ' games');
+  else assert.ok(games === 7 && easyTurns > 50, easyTurns + ' turns of ' + level + ' in ' + games + ' games');
 });
 
 test('own order: with an early chip next to the tray exit easy does not drop it', () => {
@@ -362,6 +383,77 @@ test('locked wheel: easy does not pick the wheel the other player just turned, a
   assert.deepEqual(game.result, { winner: 2, loser: 1, reason: 'finished' });
 });
 
+// ---- medium and hard ----
+
+// The human (player 1) has blue 1 in the tray and blue 3 in wheel 5: a turn
+// of wheel 5 can drop it out of order.
+function chipThreeExposed(options = {}) {
+  const game = newGame({ firstPlayer: 2, ...options });
+  trayChip(game, 'p1c1n1');
+  putChip(game, 'p1c1n3', 5, 2);
+  return game;
+}
+
+test('hard: a turn that drops a chip of the other player out of order is taken, and wins', () => {
+  // epsilon 0: no random turn, so the search itself is seen.
+  const game = chipThreeExposed();
+  const view = viewFor('hard', game, 2);
+  const turn = createPolicy('hard', { seed: 1, params: { epsilon: 0 } }).chooseTurn(view);
+  assert.equal(turn.wheel, 5);
+  assert.equal(applyTurn(game, turn).ok, true);
+  assert.deepEqual(game.result, { winner: 2, loser: 1, reason: 'wrong_order' });
+  // Medium does not see that chip and has no reason to turn wheel 5 that far.
+  const blind = chipThreeExposed();
+  const other = createPolicy('medium', { seed: 1, params: { epsilon: 0 } }).chooseTurn(viewFor('medium', blind, 2));
+  applyTurn(blind, other);
+  assert.equal(blind.isOver, false);
+  // With the beginner rules there is no order to break, and hard does not end the game.
+  const beginner = chipThreeExposed({ variant: 'beginner' });
+  applyTurn(beginner, createPolicy('hard', { seed: 1, params: { epsilon: 0 } }).chooseTurn(viewFor('hard', beginner, 2)));
+  assert.equal(beginner.isOver, false);
+});
+
+test('hard: the wheel the other player just turned stays locked, also when it would win', () => {
+  const game = chipThreeExposed({ firstPlayer: 1 });
+  game.selectWheel(5);
+  game.turn('right');
+  game.turn('left');
+  if (!game.isOver) game.endTurn();
+  if (!game.isOver) {
+    const turn = createPolicy('hard', { seed: 1, params: { epsilon: 0 } }).chooseTurn(viewFor('hard', game, 2));
+    assert.notEqual(turn.wheel, 5);
+    assert.ok(game.legalWheels().includes(turn.wheel));
+  }
+});
+
+test('medium: one turn can advance more than one chip, which easy does not plan', () => {
+  // Counted over the first own turns of a game against a player who only
+  // wiggles: the hops of own chips per turn.
+  const hops = {};
+  for (const level of ['easy', 'medium']) {
+    const game = newGame({ firstPlayer: 2 });
+    const policy = createPolicy(level, { seed: 5, params: { epsilon: 0 } });
+    let most = 0;
+    let total = 0;
+    for (let n = 0; n < 16 && !game.isOver; n++) {
+      const r = applyTurn(game, policy.chooseTurn(viewFor(level, game, 2)));
+      const own = r.events.filter((e) => e.type === 'chip_moved' && e.side === 2).length;
+      most = Math.max(most, own);
+      total += own;
+      if (game.isOver) break;
+      // The other player wiggles a wheel that is not locked.
+      const wheel = game.legalWheels()[n % 3];
+      game.selectWheel(wheel);
+      game.turn('right');
+      game.turn('left');
+      game.endTurn();
+    }
+    hops[level] = { most, total };
+  }
+  assert.ok(hops.medium.most >= 2, 'medium moved ' + hops.medium.most + ' chips in its best turn');
+  assert.ok(hops.medium.total > hops.easy.total, 'medium made ' + hops.medium.total + ' hops, easy ' + hops.easy.total);
+});
+
 // ---- whole games ----
 
 test('headless: easy against easy ends within 1000 turns in all three starting orders, on both presets', () => {
@@ -391,4 +483,19 @@ test('headless: easy against easy ends within 1000 turns in all three starting o
     }
   }
   assert.ok(ends.finished >= 3);
+});
+
+test('headless: medium against easy and hard against medium end within 1000 turns (order 1-2-3-4-5)', () => {
+  for (const [first, second] of [['medium', 'easy'], ['hard', 'medium']]) {
+    const levels = { 1: first, 2: second };
+    const game = newGame({ firstPlayer: 2 });
+    const policies = { 1: createPolicy(first, { seed: 3 }), 2: createPolicy(second, { seed: 1003 }) };
+    while (!game.isOver && game.state.turnNumber <= 1000) {
+      const player = game.currentPlayer;
+      const r = applyTurn(game, policies[player].chooseTurn(viewFor(levels[player], game, player)));
+      assert.equal(r.ok, true, 'refused: ' + r.reason);
+    }
+    assert.ok(game.isOver, first + ' against ' + second + ': no end after 1000 turns');
+    assert.deepEqual(replay(game.exportLog()).result, game.result);
+  }
 });

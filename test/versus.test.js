@@ -74,8 +74,11 @@ test('settings: the mode against the computer is built and comes from the addres
   const s = parseQuery('?mode=vs_computer&seat=2&level=easy&view=both&first=2&penalty=1');
   assert.deepEqual([s.mode, s.seat, s.level, s.computerView, s.firstPlayer, s.classicPenalty], ['vs_computer', 2, 'easy', 'both', 2, true]);
   assert.equal(parseQuery('?mode=vs_computer&view=hidden').computerView, 'hidden');
-  // Levels that are not built and bad values are ignored.
-  for (const query of ['?level=medium', '?level=hard', '?level=nonsense', '?seat=3', '?seat=0', '?view=all']) {
+  // Changed when medium and hard were built: they are accepted now (they
+  // were ignored as not built). Unknown levels and bad values are ignored.
+  assert.equal(parseQuery('?level=medium').level, 'medium');
+  assert.equal(parseQuery('?level=hard').level, 'hard');
+  for (const query of ['?level=nonsense', '?seat=3', '?seat=0', '?view=all']) {
     const bad = parseQuery(query);
     assert.deepEqual([bad.seat, bad.level, bad.computerView], [1, 'easy', 'hidden'], query);
   }
@@ -149,6 +152,29 @@ test('turn flow: after the human ends the turn the computer thinks, then plays s
   assert.equal(computer.phase, 'idle');
   // The log replays exactly.
   assert.deepEqual(replay(game.exportJSON()).getState(), game.getState());
+});
+
+test('turn flow: medium and hard play through the same controller, hard with a view of both sides', () => {
+  for (const level of ['medium', 'hard']) {
+    const game = newGame({ firstPlayer: 2 });
+    let views = 0;
+    const computer = createComputerPlayer({
+      humanSeat: 1,
+      policy: createPolicy(level, { seed: 6 }),
+      viewOf: (running, player) => {
+        views += 1;
+        return viewFor(level, running, player);
+      },
+    });
+    for (let round = 0; round < 3 && !game.isOver; round++) {
+      runComputer(computer, game);
+      if (!game.isOver) humanWiggle(game);
+    }
+    assert.equal(views, 3, 'one view per turn of the computer');
+    assert.equal(viewFor(level, game, 2).opponent === null, level === 'medium');
+    assert.ok(actionsOf(game).filter((a) => a.player === 2 && a.type === 'end').length === 3);
+    assert.deepEqual(replay(game.exportJSON()).getState(), game.getState());
+  }
 });
 
 test('turn flow: fast mode has a shorter thinking pause and no pause between steps', () => {

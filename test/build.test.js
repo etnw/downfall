@@ -156,7 +156,7 @@ test('build: the page holds the game against the computer: its entry, its option
   assert.ok(/One player against the computer/.test(page.html));
   assert.ok(/Computer is moving/.test(page.html));
   // The policies are bundled into the page, which still loads nothing else.
-  for (const name of ['src/ai/index.js', 'src/ai/easy.js', 'src/ai/view.js', 'src/ai/sim.js', 'src/ui/versus.js']) {
+  for (const name of ['src/ai/index.js', 'src/ai/easy.js', 'src/ai/search.js', 'src/ai/view.js', 'src/ai/sim.js', 'src/ui/versus.js']) {
     assert.ok(page.modules.includes(name), name);
   }
 });
