@@ -3,3 +3,12 @@ coverage/
 dist/
 *.log
 .DS_Store
+
+# Rule sheet scan, crops and other images of the manual are copyrighted: never commit them.
+# The measured numbers are in analysis/diagram3/measurements.json.
+analysis/diagram3/*.png
+analysis/diagram3/*.jpg
+analysis/diagram3/*.npy
+analysis/diagram3/*.pdf
+diag3*.png
+*overlay*.png
