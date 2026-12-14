@@ -20,6 +20,7 @@ import { createGame } from '../src/engine/game.js';
 import { loadPreset } from '../src/engine/load-node.js';
 import { keysToTray } from './solver.js';
 import { resolveFirstPlayer } from '../src/ui/settings.js';
+import { CHIP_STYLES } from '../src/ui/render.js';
 import { OUTPUT } from './build.js';
 
 const require = createRequire(import.meta.url);
@@ -422,13 +423,18 @@ async function main() {
   }));
   check(startInfo.modes.map((m) => m.value).join() === 'solo,side_by_side,hot_seat,computer', 'the start screen lists four modes');
   check(startInfo.modes.filter((m) => m.checked).map((m) => m.value).join() === 'side_by_side', 'mode=side_by_side in the address ticks "Two players, side by side"');
-  check(startInfo.modes.filter((m) => m.disabled).map((m) => m.value).join() === 'hot_seat,computer' && startInfo.modes.filter((m) => m.disabled).every((m) => /not built yet/.test(m.text)), 'the hidden mode and the computer opponent are shown, disabled, labelled "not built yet"');
+  // Changed with phase 5: the mode with a hidden side is built, only the computer opponent is still disabled.
+  check(startInfo.modes.filter((m) => m.disabled).map((m) => m.value).join() === 'computer' && startInfo.modes.filter((m) => m.disabled).every((m) => /not built yet/.test(m.text)), 'the computer opponent is shown, disabled, labelled "not built yet"');
   check(startInfo.first === '1' && !startInfo.three && !startInfo.penalty && !startInfo.twoDisabled && !startInfo.sound, 'two players: player 1 starts, three-in-a-row limit, classic penalty and sound are off by default');
   await shot('20-duo-start-screen');
+  // Changed with phase 5: P now also stops at the mode with a hidden side.
+  check(await page.evaluate(() => document.getElementById('analysis-option').disabled && !document.getElementById('analysis-option').checked), 'side by side: the option for full undo is greyed out');
   await page.keyboard.press('p');
-  check(await page.evaluate(() => document.querySelector('input[name="mode"]:checked').value === 'solo' && document.getElementById('two-player-fieldset').disabled), 'key P ticks solo practice, which greys out the options for two players');
+  check(await page.evaluate(() => document.querySelector('input[name="mode"]:checked').value === 'hot_seat' && !document.getElementById('two-player-fieldset').disabled && !document.getElementById('analysis-option').disabled), 'key P ticks two players with one hidden: the options for two players stay, full undo can be ticked');
   await page.keyboard.press('p');
-  check(await page.evaluate(() => document.querySelector('input[name="mode"]:checked').value === 'side_by_side' && !document.getElementById('two-player-fieldset').disabled), 'key P again ticks two players side by side (the modes that are not built are skipped)');
+  check(await page.evaluate(() => document.querySelector('input[name="mode"]:checked').value === 'solo' && document.getElementById('two-player-fieldset').disabled), 'key P again ticks solo practice, which greys out the options for two players');
+  await page.keyboard.press('p');
+  check(await page.evaluate(() => document.querySelector('input[name="mode"]:checked').value === 'side_by_side' && !document.getElementById('two-player-fieldset').disabled), 'key P again ticks two players side by side (the mode that is not built is skipped)');
   // Typing a seed does not trigger the number shortcuts of the start screen.
   await page.click('#seed-option');
   await page.keyboard.type('2');
@@ -590,17 +596,21 @@ async function main() {
   await page.keyboard.press('?');
   check(await page.evaluate(() => document.getElementById('help').hidden), 'and closes it');
 
-  // 8f. A reusable board with a visible flag (for the later hidden mode).
+  // 8f. A reusable board with a visible flag (used by the mode with a hidden
+  // side). Changed with phase 5: a board that is switched off is not hidden by
+  // a style any more, its drawing and its tray count are taken out of the page.
   await page.evaluate(() => window.Downfall.boards[1].setVisible(false));
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   check(await page.evaluate(() => {
     const view = document.querySelector('.board-view[data-player="2"]');
     return window.Downfall.boards[1].visible === false && window.Downfall.boards[0].visible === true
-      && window.getComputedStyle(view.querySelector('.board-svg')).visibility === 'hidden' && !view.querySelector('.board-cover').hidden
+      && view.querySelector('.board-svg').childNodes.length === 0 && view.querySelectorAll('.chip, .legend-chip').length === 0 && !view.querySelector('.board-cover').hidden
       && view.querySelector('.board-tray').textContent === 'Tray hidden';
-  }), 'check of the code structure only: a single board can be switched to hidden (not used by this mode)');
+  }), 'check of the code structure only: a single board can be switched off, and then holds no drawing (not used by this mode)');
   await shot('27-check-board-visible-flag-off');
   await page.evaluate(() => window.Downfall.boards[1].setVisible(true));
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  check(await page.evaluate(() => document.querySelectorAll('.board-view[data-player="2"] .chip').length === 10 && /Tray \d+ of 10/.test(document.querySelector('.board-view[data-player="2"] .board-tray').textContent)), 'switched on again, the board is drawn afresh with its ten chips');
 
   // 8g. Loss by wrong order, forced by the other player. Check set-up: the
   // engine state is edited from this script. Player 1 has blue 1 in the tray
@@ -777,6 +787,421 @@ async function main() {
     return badge.width > 0 && badge.right <= box.right && badge.left >= box.left;
   })), '420x800: the badges "to move" and "waiting" still fit on the narrow boards');
   await shot('36-duo-narrow-portrait-420x800');
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  // 11. Two players, one hidden (hot seat). Only the side of the player to
+  // move is in the page, and a cover stands between the turns.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const hotInfo = () => page.evaluate((fills) => {
+    const d = window.Downfall;
+    const state = d.game.state;
+    const hot = document.getElementById('hot');
+    const text = (id) => (document.getElementById(id) && hot.contains(document.getElementById(id)) ? document.getElementById(id).textContent : null);
+    const rect = (node) => {
+      const r = node.getBoundingClientRect();
+      return { x: r.left, y: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
+    };
+    // Where a game can leave anything: the three layouts. The key list and
+    // the start screen hold fixed words only.
+    const zones = ['hot', 'game', 'duo'].map((id) => document.getElementById(id));
+    const everything = zones.map((zone) => zone.textContent + ' ' + [...zone.querySelectorAll('*')].map((n) => [...n.attributes].map((a) => a.value).join(' ')).join(' ')).join(' ');
+    const elementsOf = (player) => zones.reduce((sum, zone) => sum
+      + zone.querySelectorAll('[data-player="' + player + '"]').length
+      + [...zone.querySelectorAll('[fill]')].filter((n) => fills[player].includes(n.getAttribute('fill'))).length, 0);
+    const words = { 1: /blue|yellow|side of player 1/i, 2: /green|white|side of player 2/i };
+    const rot = hot.querySelector('.wheel g g');
+    const m = rot ? /rotate\(([-\d.]+)/.exec(rot.getAttribute('transform') || '') : null;
+    const stage = document.getElementById('hot-stage');
+    return {
+      phase: d.screen ? d.screen.phase : null,
+      viewer: d.screen ? d.screen.viewer : null,
+      current: state.current,
+      turn: state.turnNumber,
+      history: d.game.history.length,
+      result: state.result,
+      wheels: state.wheels,
+      hotShown: !hot.hidden && document.getElementById('game').hidden && document.getElementById('duo').hidden,
+      hotText: hot.innerText.replace(/\s+/g, ' ').trim(),
+      boards: [...document.querySelectorAll('.board-view')].filter((v) => document.body.contains(v)).map((v) => Number(v.getAttribute('data-player'))),
+      chips: document.querySelectorAll('#hot .chip').length,
+      drawings: zones.reduce((sum, zone) => sum + zone.querySelectorAll('svg *').length, 0),
+      elementsOf: { 1: elementsOf(1), 2: elementsOf(2) },
+      wordsOf: { 1: words[1].test(everything), 2: words[2].test(everything) },
+      chipIds: /p\dc\dn\d/.test(everything),
+      trayCounts: (everything.match(/\d+ of 10/g) || []).join(),
+      live: [...document.querySelectorAll('[aria-live]')].map((n) => n.textContent).join('|'),
+      banner: text('hot-banner'),
+      tray: text('hot-tray'),
+      turnText: text('hot-turn'),
+      wheelText: text('hot-wheel'),
+      locked: text('hot-locked'),
+      message: text('hot-message'),
+      note: text('hot-note'),
+      log: hot.contains(document.getElementById('hot-log')) ? [...document.querySelectorAll('#hot-log li')].map((li) => li.textContent) : [],
+      keys: text('hot-keys'),
+      coverTitle: text('hot-cover-title'),
+      coverHint: text('hot-cover-hint'),
+      coverNote: text('hot-cover-note'),
+      resultTitle: text('hot-result-title'),
+      resultReason: text('hot-result-reason'),
+      resultKeys: text('hot-result-keys'),
+      badges: [...document.querySelectorAll('#hot .board-badge')].map((n) => n.textContent),
+      trays: [...document.querySelectorAll('#hot .board-tray')].map((n) => n.textContent),
+      lockedOn: [...document.querySelectorAll('#hot .wheel')].map((w, i) => (w.classList.contains('locked') ? (i % 5) + 1 : 0)).filter((id) => id > 0),
+      wheel1: m ? Number(m[1]) : null,
+      rects: [...document.querySelectorAll('#hot .board-view')].map(rect),
+      stage: stage && hot.contains(stage) ? rect(stage) : null,
+      side: hot.contains(document.getElementById('hot-side')) ? rect(document.getElementById('hot-side')) : null,
+      window: { width: window.innerWidth, height: window.innerHeight },
+      scrolls: document.documentElement.scrollHeight > window.innerHeight + 1 || document.documentElement.scrollWidth > window.innerWidth + 1,
+      viewMatches: JSON.stringify(d.view.wheels) === JSON.stringify(state.wheels)
+        && JSON.stringify(d.view.sides) === JSON.stringify(state.sides.map((s) => ({ chutes: s.chutes, slots: s.slots, tray: s.tray }))),
+      startOpen: !document.getElementById('start').hidden,
+      helpOpen: !document.getElementById('help').hidden,
+      helpWho: document.getElementById('help-who').textContent,
+      setup: document.getElementById('help-setup').textContent,
+    };
+  }, { 1: [CHIP_STYLES[1].fill, CHIP_STYLES[2].fill], 2: [CHIP_STYLES[3].fill, CHIP_STYLES[4].fill] });
+  // Behind the cover the page holds nothing of the game.
+  const checkCover = (h, player, label) => {
+    check(h.phase === 'cover' && h.hotShown && h.coverTitle === 'Player ' + player + ', it is your turn.' && h.coverHint === 'Press Space when only you are looking.', label + ': the cover says "' + h.coverTitle + ' ' + h.coverHint + '"');
+    check(h.boards.length === 0 && h.drawings === 0 && h.elementsOf[1] === 0 && h.elementsOf[2] === 0 && !h.wordsOf[1] && !h.wordsOf[2] && !h.chipIds && h.trayCounts === '' && h.live === '|' && h.banner === null && h.message === null && h.log.length === 0,
+      label + ': behind the cover there is no board, no drawing, no status, no message and no log in the page');
+    check(/^Player \d, it is your turn\. Press Space when only you are looking\. Space show my side H all keys N start screen( Analysis mode: hidden information may be revealed \(full undo is on\)\.)?$/.test(h.hotText), label + ': the cover holds these words and no others: "' + h.hotText + '"');
+  };
+  // While one player looks, nothing of the other player is in the page.
+  const checkOnly = (h, viewer, label) => {
+    const hidden = viewer === 1 ? 2 : 1;
+    check(h.phase === 'board' && h.viewer === viewer && h.current === viewer && h.boards.join() === String(viewer) && h.chips === 10 && h.banner === 'Player ' + viewer + ' to move',
+      label + ': one board, the side of player ' + viewer + ' with its ten chips');
+    check(h.elementsOf[hidden] === 0 && !h.wordsOf[hidden] && !h.chipIds && h.elementsOf[viewer] > 10,
+      label + ': no element for the chips, the board or the tray of player ' + hidden + ' exists in the page, and no word names them');
+  };
+  // The cover ignores its key for 400 ms.
+  const uncover = async () => {
+    await page.waitForFunction(() => window.performance.now() - window.Downfall.screen.since >= 400);
+    await page.keyboard.press('Space');
+    await idle();
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  };
+
+  // 11a. Start screen.
+  await page.goto(pageUrl('mode=hot_seat'));
+  await page.waitForFunction(() => window.Downfall);
+  const hotStart = await page.evaluate(() => ({
+    modes: [...document.querySelectorAll('input[name="mode"]')].map((input) => ({ value: input.value, disabled: input.disabled, checked: input.checked, text: input.parentNode.textContent.trim() })),
+    twoDisabled: document.getElementById('two-player-fieldset').disabled,
+    analysis: { checked: document.getElementById('analysis-option').checked, disabled: document.getElementById('analysis-option').disabled, text: document.getElementById('analysis-option').parentNode.textContent.trim() },
+    first: document.querySelector('input[name="first"]:checked').value,
+  }));
+  const hotEntry = hotStart.modes.find((m) => m.value === 'hot_seat');
+  check(hotEntry.checked && !hotEntry.disabled && /^Two players, one hidden/.test(hotEntry.text) && !/not built/.test(hotEntry.text), 'mode=hot_seat ticks the entry "' + hotEntry.text + '", which is enabled');
+  check(hotStart.modes.filter((m) => m.disabled).map((m) => m.value).join() === 'computer', 'the computer opponent stays disabled');
+  check(!hotStart.twoDisabled && hotStart.first === '1' && !hotStart.analysis.checked && !hotStart.analysis.disabled && /^Allow full undo \(analysis, reveals hidden information\)/.test(hotStart.analysis.text), 'the options for two players can be set, and "Allow full undo (analysis, reveals hidden information)" is there, not ticked');
+  await shot('40-hot-start-screen');
+
+  // 11b. The game starts behind the cover for player 1.
+  await page.keyboard.down('Enter');
+  await page.keyboard.down('Enter'); // the held key repeats
+  await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('1');
+  let h = await hotInfo();
+  check(!h.startOpen && h.history === 0, 'Enter starts the game, and the repeat of the held Enter, an arrow and a digit do nothing behind the cover');
+  checkCover(h, 1, 'start');
+  // Space at once (inside the first 400 ms) is ignored, and so is its repeat.
+  await page.evaluate(() => {
+    window.Downfall.screen.since = window.performance.now();
+  });
+  await page.keyboard.down('Space');
+  const early = await page.evaluate(() => ({ phase: window.Downfall.screen.phase, ms: window.performance.now() - window.Downfall.screen.since }));
+  check(early.phase === 'cover' && early.ms < 400, 'Space pressed ' + Math.round(early.ms) + ' ms after the cover went up does not take it away');
+  await page.waitForTimeout(450);
+  await page.keyboard.down('Space'); // still held: a repeat
+  check(await page.evaluate(() => window.Downfall.screen.phase === 'cover'), 'the repeat of a held Space does not take the cover away either');
+  await page.keyboard.up('Space');
+  await shot('41-hot-cover-player-1');
+  await uncover();
+  h = await hotInfo();
+  checkOnly(h, 1, 'player 1');
+  check(h.tray === '0 of 10' && h.trayCounts === '0 of 10,0 of 10' && h.trays.join() === 'Tray 0 of 10' && h.turnText === '1' && h.wheelText === 'none' && h.locked === 'none', 'the status shows turn, time, the own tray (and only that one), selected and locked wheel');
+  check(/1 to 5/.test(h.keys) && /Enter/.test(h.keys) && /Player 1, turn 1/.test(h.message) && h.note === '', 'short key hints and a message line are shown, and no analysis note');
+  check(/Two players, one hidden/.test(h.setup) && /full undo \(analysis\) off/.test(h.setup), 'the key list will name the mode: "' + h.setup + '"');
+  const checkHotLayout = (info, label) => {
+    const r = info.rects[0];
+    const inside = info.rects.every((b) => b.x >= info.stage.x - 0.5 && b.right <= info.stage.right + 0.5 && b.y >= info.stage.y - 0.5 && b.bottom <= info.stage.bottom + 0.5);
+    check(inside && !info.scrolls && info.side.x >= info.stage.right, label + ': the board lies in the stage, the status column is beside it, nothing scrolls');
+    check(info.stage.height - r.height <= 3 || info.stage.width - r.width * info.rects.length <= 14, label + ': the board is as large as the stage allows (' + Math.round(r.width) + ' x ' + Math.round(r.height) + ' in ' + Math.round(info.stage.width) + ' x ' + Math.round(info.stage.height) + ')');
+  };
+  checkHotLayout(h, '1280x800');
+  await shot('42-hot-player-1-board');
+
+  // 11c. A turn of player 1 on wheel 1 that moves a chip on both sides.
+  let both = null;
+  for (const direction of ['right', 'left']) {
+    const trial = createGame({ geometry: presetValues, geometryName: presetName });
+    trial.selectWheel(1);
+    const moved = { 1: 0, 2: 0 };
+    for (let n = 1; n <= 40 && both === null; n++) {
+      const r = trial.turn(direction);
+      if (trial.isOver) break;
+      for (const e of r.events) if (e.type === 'chip_moved') moved[e.side] += 1;
+      if (moved[1] > 0 && moved[2] > 0) both = { direction, steps: n, moved: { ...moved }, angle: trial.state.wheels[0] };
+    }
+  }
+  check(both !== null, 'the engine has a turn of player 1 on wheel 1 that moves a chip on each side' + (both ? ' (' + both.steps + ' steps ' + both.direction + ')' : ''));
+  const bothKeys = ['1', ...new Array(both.steps).fill(both.direction === 'right' ? 'ArrowRight' : 'ArrowLeft')];
+  await press(bothKeys);
+  h = await hotInfo();
+  checkOnly(h, 1, 'player 1 after turning wheel 1');
+  check(h.log.filter((line) => /a chip on the far side changed wheels$/.test(line)).length === both.moved[2] && h.log.some((line) => /your (blue|yellow) \d left the (left|right) chute for wheel 1/.test(line)),
+    'player 1 reads about the own chip by name, and "a chip on the far side changed wheels" for the other side (' + both.moved[2] + ' time(s))');
+  await press(['Enter']);
+  h = await hotInfo();
+  check(h.current === 2 && h.turn === 2, 'Enter ends the turn of player 1');
+  checkCover(h, 2, 'after Enter');
+  await shot('43-hot-cover-player-2');
+  // A stray Enter (also held down) and arrows do not take the cover away.
+  await page.waitForTimeout(450);
+  await page.keyboard.down('Enter');
+  await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('z');
+  h = await hotInfo();
+  check(h.phase === 'cover' && h.history === both.steps + 2 && h.current === 2, 'Enter, its repeat, an arrow and Z do nothing behind the cover of player 2');
+
+  // 11d. Player 2 looks: the own side, with the wheel where player 1 left it.
+  await uncover();
+  h = await hotInfo();
+  checkOnly(h, 2, 'player 2');
+  const mirrored = ((360 - both.angle) % 360 + 360) % 360;
+  check(h.viewMatches && h.wheels[0] === both.angle && both.angle !== 0 && Math.abs(h.wheel1 - mirrored) < 0.02, 'wheel 1 stands where player 1 turned it, drawn mirrored on the side of player 2 (' + h.wheel1 + ' degrees)');
+  check(h.tray === '0 of 10' && h.trays.join() === 'Tray 0 of 10' && h.locked === '1' && h.lockedOn.join() === '1', 'player 2 sees the own tray count, and wheel 1 locked');
+  check(h.log.some((line) => /player 1 turned wheel 1 by \d+ degrees (counter-)?clockwise \(as you see it\)$/.test(line)) && /^Player 1 turned wheel 1 by/.test(h.message),
+    'the turn of the wheel is told: "' + h.message + '"');
+  check(h.log.filter((line) => /a chip on the far side changed wheels$/.test(line)).length === both.moved[1] && h.log.filter((line) => /your (green|white) \d /.test(line)).length === both.moved[2],
+    'player 2 reads about the own chip by name and only "a chip on the far side changed wheels" for the chip of player 1');
+  await shot('44-hot-player-2-board-after-move-of-player-1');
+
+  // 11e. Undo stays inside the own turn.
+  await press(['z']);
+  h = await hotInfo();
+  check(h.history === both.steps + 2 && h.phase === 'board' && h.viewer === 2 && /Undo stops at the start of your turn/.test(h.message), 'Z at the start of the turn of player 2 does not take back the turn of player 1: "' + h.message + '"');
+  await press(['Shift+Z']);
+  h = await hotInfo();
+  check(h.history === both.steps + 2 && h.current === 2, 'Shift+Z does not either');
+  await press(['2', 'ArrowRight', 'ArrowRight', 'z']);
+  h = await hotInfo();
+  check(h.history === both.steps + 2 && h.phase === 'board' && h.viewer === 2 && /^Undone: wheel 2, 2 steps/.test(h.message) && h.viewMatches, 'the own move is undone by Z, and the board of player 2 stays');
+  await press(['y']);
+  h = await hotInfo();
+  check(h.history === both.steps + 5 && h.phase === 'board' && h.viewer === 2, 'Y redoes the own move');
+  checkOnly(h, 2, 'player 2 after undo and redo');
+
+  // 11f. The key list.
+  await press(['h']);
+  h = await hotInfo();
+  check(h.helpOpen && /now player 2/.test(h.helpWho), 'H opens the key list');
+  await shot('45-hot-help-overlay');
+  await press(['h']);
+  // 11g. The start screen never leaves a board behind it.
+  await press(['Escape']);
+  h = await hotInfo();
+  check(h.startOpen && h.phase === 'cover' && h.boards.length === 0 && h.drawings === 0, 'Esc opens the start screen, and behind it the cover is up: no board is in the page');
+  await page.keyboard.press('Escape');
+  h = await hotInfo();
+  checkCover(h, 2, 'back from the start screen');
+  await uncover();
+  h = await hotInfo();
+  checkOnly(h, 2, 'player 2 again');
+  check(h.history === both.steps + 5 && h.viewMatches, 'the running turn of player 2 is as it was');
+  // The key list opens from the cover too.
+  await press(['Enter']);
+  await page.keyboard.press('h');
+  check(await page.evaluate(() => !document.getElementById('help').hidden && window.Downfall.screen.phase === 'cover'), 'H works behind the cover');
+  await page.keyboard.press('h');
+  h = await hotInfo();
+  checkCover(h, 1, 'second turn of player 1');
+  await uncover();
+  h = await hotInfo();
+  checkOnly(h, 1, 'player 1, second turn');
+  check(h.locked === '2' && h.log.some((line) => /player 2 turned wheel 2 by 12 degrees/.test(line)), 'player 1 is told that player 2 turned wheel 2, and wheel 2 is locked');
+  // 11h. Restart: behind the cover of the player who starts.
+  await press(['3', 'ArrowRight', 'r', 'r']);
+  h = await hotInfo();
+  check(h.history === 0 && h.current === 1, 'R twice restarts the game');
+  checkCover(h, 1, 'after a restart');
+
+  // 11i. The other player's turn is played out on the own side: the wheel is seen turning.
+  await page.goto(pageUrl('mode=hot_seat&start=1&speed=0.05&sound=on'));
+  await page.waitForFunction(() => window.Downfall && window.Downfall.game);
+  await uncover();
+  await press(['f', ...bothKeys, 'f']);
+  let hotAudio = await page.evaluate(() => window.Downfall.soundStats);
+  check(hotAudio.lastError === null && hotAudio.played.tick >= both.moved[1] + both.moved[2] - 1 && hotAudio.played.click > 0, 'sound on: player 1 hears clicks and the ticks of both sides (' + JSON.stringify(hotAudio.played) + ')');
+  const ticksBefore = hotAudio.played.tick;
+  await press(['Enter']);
+  await page.waitForFunction(() => window.performance.now() - window.Downfall.screen.since >= 400);
+  await page.keyboard.press('Space');
+  await page.waitForFunction((angle) => {
+    const a = window.Downfall.view.wheels[0];
+    return a !== 0 && a !== angle;
+  }, both.angle, { timeout: 30000 });
+  h = await hotInfo();
+  check(h.phase === 'board' && h.viewer === 2 && !h.viewMatches && h.wheel1 !== 0 && Math.abs(h.wheel1 - mirrored) > 0.02, 'after the cover, wheel 1 is seen turning on the side of player 2 (now at ' + h.wheel1 + ' of ' + mirrored + ' degrees)');
+  checkOnly(h, 2, 'player 2 while the wheel turns');
+  await shot('46-hot-wheel-turning-on-the-side-of-player-2');
+  await page.evaluate(() => window.Downfall.act({ type: 'fast' }));
+  await idle();
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  h = await hotInfo();
+  hotAudio = await page.evaluate(() => window.Downfall.soundStats);
+  check(h.viewMatches && hotAudio.lastError === null && hotAudio.played.tick > ticksBefore && !hotAudio.played.tray, 'player 2 hears the chip of player 1 as a tick (' + JSON.stringify(hotAudio.played) + ')');
+
+  // 11j. The end of the game shows both sides. Check set-up as in 8g: player 1
+  // has blue 1 in the tray and blue 3 in wheel 5, player 2 turns wheel 5.
+  await page.goto(pageUrl('mode=hot_seat&first=2&start=1&sound=on'));
+  await page.waitForFunction(() => window.Downfall && window.Downfall.game);
+  h = await hotInfo();
+  checkCover(h, 2, 'player 2 starts');
+  await page.evaluate('(' + chipThreeInWheel5.toString() + ')(window.Downfall.game, ' + forced.slot + ')');
+  await uncover();
+  // A selection and its undo make the picture follow the edited state.
+  await press(['1', 'z']);
+  h = await hotInfo();
+  checkOnly(h, 2, 'player 2 before the end');
+  check(h.trayCounts === '0 of 10,0 of 10' && h.tray === '0 of 10', 'player 1 has a chip in the tray, and no tray count but the own one (0 of 10) is in the page');
+  await press(['5', ...new Array(forced.steps).fill(forced.direction === 'right' ? 'ArrowRight' : 'ArrowLeft')]);
+  h = await hotInfo();
+  check(h.result && h.result.winner === 2 && h.result.reason === 'wrong_order' && h.phase === 'reveal', 'player 2 turned wheel 5 and a chip of player 1 fell out of order: the game is over');
+  check(h.boards.join() === '1,2' && h.chips === 20 && h.badges.join() === 'lost,winner' && h.trays.join() === 'Tray 2 of 10,Tray 0 of 10' && h.viewMatches, 'both sides are shown now, side by side, with their chips and tray counts');
+  check(h.resultTitle === 'Player 2 wins' && h.resultReason === "Player 1's blue chip 3 reached the tray before blue chip 2." && h.banner === 'Game over: player 2 wins', 'the banner says who won and why: "' + h.resultTitle + '. ' + h.resultReason + '"');
+  check(h.rects.length === 2 && h.rects[0].right <= h.rects[1].x && !h.scrolls && h.rects.every((b) => b.x >= h.stage.x - 0.5 && b.right <= h.stage.right + 0.5 && b.bottom <= h.stage.bottom + 0.5), 'the two boards lie next to each other in the stage');
+  hotAudio = await page.evaluate(() => window.Downfall.soundStats);
+  check(hotAudio.lastError === null && hotAudio.played.win === 1 && !hotAudio.played.lose, 'player 2, who is looking, hears the win tune (' + JSON.stringify(hotAudio.played) + ')');
+  await shot('47-hot-game-over-both-sides');
+  await press(['z']);
+  h = await hotInfo();
+  check(h.phase === 'reveal' && h.result !== null && /no undo/.test(h.message) && !/Z/.test(h.resultKeys), 'without analysis mode Z does not step back out of the finished game: "' + h.message + '"');
+  await press(['r']);
+  h = await hotInfo();
+  checkCover(h, 2, 'restart after the end');
+
+  // 11k. Analysis mode: full undo, with a note.
+  await page.goto(pageUrl('mode=hot_seat'));
+  await page.waitForFunction(() => window.Downfall);
+  await page.click('#analysis-option');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => window.Downfall.game);
+  h = await hotInfo();
+  check(await page.evaluate(() => window.Downfall.settings.analysis === true) && h.coverNote === 'Analysis mode: hidden information may be revealed (full undo is on).', 'ticking "Allow full undo" starts analysis mode, and the cover says so');
+  checkCover(h, 1, 'analysis mode');
+  await shot('48-hot-analysis-cover');
+  await page.goto(pageUrl('mode=hot_seat&start=1&analysis=1&fast=1'));
+  await page.waitForFunction(() => window.Downfall && window.Downfall.game);
+  await uncover();
+  await press(bothKeys);
+  h = await hotInfo();
+  check(h.note === 'Analysis mode: hidden information may be revealed (full undo is on).' && /full undo \(analysis\) on/.test(h.setup), 'analysis=1 in the address: the page shows the note "' + h.note + '"');
+  await shot('49-hot-analysis-note');
+  await press(['Enter']);
+  await uncover();
+  h = await hotInfo();
+  checkOnly(h, 2, 'analysis mode, player 2');
+  await press(['z']);
+  h = await hotInfo();
+  check(h.history === 0 && h.current === 1, 'analysis mode: Z of player 2 takes back the whole turn of player 1');
+  checkCover(h, 1, 'after undo across the turn');
+  await uncover();
+  h = await hotInfo();
+  checkOnly(h, 1, 'analysis mode, player 1 after the undo');
+  check(h.viewMatches && h.wheels[0] === 0, 'the board of player 1 shows the position before the turn');
+  await press(['y']);
+  h = await hotInfo();
+  check(h.history === both.steps + 2 && h.current === 2, 'Y redoes the turn of player 1, the end of the turn included');
+  checkCover(h, 2, 'after redo across the turn');
+  await uncover();
+  h = await hotInfo();
+  checkOnly(h, 2, 'analysis mode, player 2 after the redo');
+  check(h.viewMatches && h.wheels[0] === both.angle, 'and player 2 sees the position after it');
+
+  // 11l. Classic penalty: public, so both players are told. The player who
+  // moves again keeps the board, without a cover.
+  await page.goto(pageUrl('mode=hot_seat&start=1&fast=1&penalty=1'));
+  await page.waitForFunction(() => window.Downfall && window.Downfall.game);
+  await uncover();
+  await press(['4', 'ArrowRight', 'ArrowLeft', 'Enter']);
+  await uncover();
+  await press(['4']);
+  h = await hotInfo();
+  check(/miss your next turn/.test(h.message), 'classic penalty: player 2 is warned when selecting the wheel player 1 just turned');
+  await press(['ArrowRight', 'ArrowLeft', 'Enter']);
+  h = await hotInfo();
+  checkCover(h, 1, 'classic penalty, after the turn of player 2');
+  await uncover();
+  h = await hotInfo();
+  checkOnly(h, 1, 'classic penalty, player 1');
+  check(h.log.some((line) => /Player 2 turned wheel 4, which player 1 had just turned\. Classic penalty: player 2 misses the next turn\.$/.test(line)), 'player 1 is told about the penalty of player 2');
+  await press(['3', 'ArrowRight', 'ArrowLeft', 'Enter']);
+  h = await hotInfo();
+  check(h.phase === 'board' && h.viewer === 1 && h.current === 1 && /Player 2 misses this turn/.test(h.message), 'player 2 misses the turn: player 1 moves again and keeps the board, no cover: "' + h.message + '"');
+  checkOnly(h, 1, 'classic penalty, player 1 moves again');
+  await press(['2', 'ArrowRight', 'Enter']);
+  h = await hotInfo();
+  checkCover(h, 2, 'classic penalty, after the second turn of player 1');
+  await uncover();
+  h = await hotInfo();
+  checkOnly(h, 2, 'classic penalty, player 2 again');
+  check(h.viewMatches && h.log.filter((line) => /^Turn [34]: player 1 turned wheel [32] /.test(line)).length === 2 && h.log.some((line) => /Player 2 misses this turn/.test(line)), 'player 2 is shown both turns of player 1 and is told about the missed turn');
+
+  // 11m. The smaller window.
+  await page.setViewportSize({ width: 1024, height: 640 });
+  await page.goto(pageUrl('mode=hot_seat&start=1&fast=1'));
+  await page.waitForFunction(() => window.Downfall && window.Downfall.game);
+  h = await hotInfo();
+  checkCover(h, 1, '1024x640');
+  await shot('50-hot-cover-1024x640');
+  await uncover();
+  await press(bothKeys);
+  h = await hotInfo();
+  checkOnly(h, 1, '1024x640, player 1');
+  checkHotLayout(h, '1024x640');
+  await shot('51-hot-player-1-board-1024x640');
+  await press(['Enter']);
+  await uncover();
+  await press(['4']);
+  h = await hotInfo();
+  checkOnly(h, 2, '1024x640, player 2');
+  checkHotLayout(h, '1024x640, player 2');
+  await shot('52-hot-player-2-board-1024x640');
+  await press(['h']);
+  await shot('53-hot-help-1024x640');
+  await press(['h']);
+  await page.goto(pageUrl('mode=hot_seat&first=2&start=1&fast=1'));
+  await page.waitForFunction(() => window.Downfall && window.Downfall.game);
+  await page.evaluate('(' + chipThreeInWheel5.toString() + ')(window.Downfall.game, ' + forced.slot + ')');
+  await uncover();
+  await press(['1', 'z', '5', ...new Array(forced.steps).fill(forced.direction === 'right' ? 'ArrowRight' : 'ArrowLeft')]);
+  h = await hotInfo();
+  check(h.phase === 'reveal' && h.boards.join() === '1,2' && !h.scrolls && h.rects[0].right <= h.rects[1].x && h.rects.every((b) => b.x >= h.stage.x - 0.5 && b.right <= h.stage.right + 0.5 && b.bottom <= h.stage.bottom + 0.5), '1024x640: at the end both boards fit next to each other');
+  await shot('54-hot-game-over-1024x640');
+  await press(['Escape']);
+  await shot('55-hot-start-screen-1024x640');
+  // Leaving the mode: a solo game holds nothing of it.
+  await page.click('input[name="mode"][value="solo"]');
+  await page.keyboard.press('Enter');
+  await idle();
+  check(await page.evaluate(() => document.getElementById('hot').hidden && document.getElementById('hot').childNodes.length === 0 && !document.getElementById('game').hidden && document.querySelectorAll('#board .chip').length === 10), 'a solo game started afterwards: the page of the hidden mode is empty');
+  // And side by side afterwards gets its two boards back.
+  await press(['Escape']);
+  await page.click('input[name="mode"][value="side_by_side"]');
+  await page.keyboard.press('Enter');
+  await idle();
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  d = await duoInfo();
+  check(d.duoShown && d.players.join() === '1,2' && d.chips.join() === '10,10' && d.trays.join() === 'Tray 0 of 10,Tray 0 of 10' && await page.evaluate(() => document.getElementById('hot').childNodes.length === 0), 'a side by side game started afterwards has both boards again');
   await page.setViewportSize({ width: 1280, height: 800 });
 
   // 9. Solo practice in other window sizes.
