@@ -64,9 +64,6 @@ export function createRenderer(svg, { board, sideIndex, chips }) {
   svg.setAttribute('viewBox', [vb.x, vb.y, vb.width, vb.height].map(fmt).join(' '));
 
   const defs = el(svg, 'defs', {}, svg);
-  const hatch = el(svg, 'pattern', { id: 'lock-hatch', width: 4, height: 4, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, defs);
-  el(svg, 'rect', { width: 4, height: 4, fill: '#0c0e12', opacity: 0.55 }, hatch);
-  el(svg, 'rect', { width: 1.4, height: 4, fill: '#ff8a70', opacity: 0.7 }, hatch);
 
   // Frame.
   const frame = el(svg, 'g', { class: 'frame' }, svg);
@@ -156,9 +153,11 @@ export function createRenderer(svg, { board, sideIndex, chips }) {
     // The frame's mark: an outline that the wheel's arrow fills at the start position.
     el(svg, 'path', { d: arrow, class: 'frame-arrow', transform: arrowTurn }, group);
     const ring = el(svg, 'circle', { cx: w.x, cy: w.y, r: w.r - 1.3, class: 'select-ring' }, group);
+    // Locked wheel: a plain grey veil over the whole wheel, which lowers the
+    // contrast of its slots, dots and arrows, and a small padlock under the
+    // hub so that the lock does not depend on colour. Chips stay on top.
     const lock = el(svg, 'g', { class: 'lock' }, group);
-    el(svg, 'circle', { cx: w.x, cy: w.y, r: w.r, fill: 'url(#lock-hatch)' }, lock);
-    // Padlock under the hub.
+    el(svg, 'circle', { cx: w.x, cy: w.y, r: w.r, class: 'lock-veil' }, lock);
     const ly = w.y + hubR + chipR * 0.5;
     el(svg, 'path', {
       d: 'M' + fmt(w.x - 1.8) + ' ' + fmt(ly + 2.4) + ' v-1.6 a1.8 1.8 0 0 1 3.6 0 v1.6',

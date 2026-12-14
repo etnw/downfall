@@ -54,7 +54,7 @@ Add them after the file name, for example `downfall.html?order=54321&start=1`.
 | `fast=1`, `debug=1` | Start with fast mode or debug drawing |
 | `sound=on` | Start with sound. It is heard from the first key press or click on, because browsers do not allow sound earlier. Without the option sound is off. The earlier `mute` option was removed. |
 | `speed` | Animation speed factor, 0.01 to 10. `speed=0.1` is slow motion. |
-| `dev=two_player` | Developer aid only: both players take turns on one screen, each seeing their own side, nothing hidden and no cover screen. It exists to look at the mirrored side and at the lock on the wheel the other player just turned. It is not the hot-seat mode of the plan. |
+| `dev=two_player` | Developer aid only: both players take turns on one screen, each seeing their own side, nothing hidden and no cover screen. It exists to look at the mirrored side and at the greyed-out, locked wheel the other player just turned. It is not the hot-seat mode of the plan. |
 
 ### Geometry presets
 
@@ -108,7 +108,7 @@ Choices made in the interface, where the plan was open:
 - Sound is off by default. While it is off the page creates no audio context and plays nothing. Switching it on (M, the checkbox on the start screen) creates the context in that key press or click.
 - Sounds: one click per key step, a soft tick for every chip that changes wheel on either side (the hidden chips are heard, as on the real game), a low double knock for the tray, and a win and a lose tune.
 - Chips: colour is not the only cue. Every chip shows its number, and the second colour of a player has an inner ring (blue solid and yellow ringed for player 1, green solid and white ringed for player 2).
-- In solo practice no wheel is ever locked. The lock drawing (hatching and a padlock) exists for the later modes and can be seen with `dev=two_player`.
+- Locked wheel. The wheel the other player has just turned cannot be selected by the next player. It is drawn greyed out: a plain grey wheel with a grey outline and reduced contrast, and a small padlock under the hub so that it can be read without colour. Pressing its number key gives a message that says why it cannot be selected. The exception of the rule sheet holds: when your last chip is in wheel 5, wheel 5 is not locked. In solo practice no wheel is ever locked. The lock exists for the later modes and can be seen with `dev=two_player`.
 
 ### Checks
 

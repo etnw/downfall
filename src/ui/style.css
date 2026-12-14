@@ -86,9 +86,14 @@ input:focus-visible, button:focus-visible { outline: 3px solid #ffd84a; outline-
 .wheel.selected .hub-label { fill: #06222c; }
 .lock { visibility: hidden; }
 .wheel.locked .lock { visibility: visible; }
-.wheel.locked .wheel-disc { fill: #343b47; }
-.lock-body { fill: #ff8a70; stroke: #14161a; stroke-width: 0.5; }
-.lock-shackle { fill: none; stroke: #ff8a70; stroke-width: 1.2; }
+/* Locked wheel: plain grey, low contrast, with a small padlock. No hatching. */
+.wheel.locked .wheel-disc { fill: #5b5e63; }
+.wheel.locked .wheel-rim { stroke: #85888d; }
+.wheel.locked .hub { fill: #3b3d41; stroke: #85888d; }
+.wheel.locked .hub-label { fill: #b4b7bc; }
+.lock-veil { fill: #63666b; opacity: 0.62; }
+.lock-body { fill: #e3e5e8; stroke: #14161a; stroke-width: 0.5; }
+.lock-shackle { fill: none; stroke: #e3e5e8; stroke-width: 1.2; }
 .debug-dot { stroke: #14161a; stroke-width: 0.4; }
 .debug-arc { fill: none; stroke-width: 1.6; stroke-linecap: butt; }
 .debug-link { fill: #ff5ad1; stroke: #ff5ad1; }

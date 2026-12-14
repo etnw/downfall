@@ -311,13 +311,94 @@ async function main() {
   await shot('11-mixed-order');
 
   // 8. Locked wheel (developer view with two players, the only place a lock exists so far).
+  const lockInfo = () => page.evaluate(() => {
+    const wheels = [...document.querySelectorAll('#board .wheel')];
+    const locked = wheels.map((w, i) => (w.classList.contains('locked') ? i + 1 : 0)).filter((id) => id > 0);
+    const style = (node, name) => (node ? window.getComputedStyle(node)[name] : null);
+    const first = wheels.find((w) => w.classList.contains('locked'));
+    const free = wheels.find((w) => !w.classList.contains('locked'));
+    return {
+      locked,
+      current: window.Downfall.game.currentPlayer,
+      lastTurn: window.Downfall.game.state.lastTurn,
+      panel: document.getElementById('status-locked').textContent,
+      hatch: document.querySelectorAll('#board pattern').length,
+      padlock: first ? style(first.querySelector('.lock-body'), 'visibility') : null,
+      veil: first ? style(first.querySelector('.lock-veil'), 'visibility') : null,
+      lockedFill: first ? style(first.querySelector('.wheel-disc'), 'fill') : null,
+      freeFill: style(free.querySelector('.wheel-disc'), 'fill'),
+      freePadlock: style(free.querySelector('.lock-body'), 'visibility'),
+    };
+  });
+  const isGrey = (fill) => {
+    const m = /rgb\((\d+), (\d+), (\d+)\)/.exec(fill || '');
+    return m !== null && Math.max(m[1], m[2], m[3]) - Math.min(m[1], m[2], m[3]) <= 12;
+  };
   await page.goto(pageUrl('dev=two_player&start=1&fast=1'));
   await page.waitForFunction(() => window.Downfall && window.Downfall.game);
-  await press(['4', 'ArrowRight', 'ArrowLeft', 'Enter', '4']);
+  let lock = await lockInfo();
+  check(lock.locked.length === 0, 'two players: no wheel is locked before the first turn');
+  await press(['4', 'ArrowRight', 'ArrowLeft', 'Enter']);
+  lock = await lockInfo();
+  check(lock.current === 2 && lock.lastTurn.player === 1 && lock.lastTurn.wheel === 4 && lock.locked.join() === '4' && lock.panel === '4', 'player 1 turned wheel 4: for player 2 wheel 4 and no other is locked');
+  check(lock.hatch === 0 && isGrey(lock.lockedFill) && !isGrey(lock.freeFill) && lock.veil === 'visible', 'the locked wheel is plain grey, without hatching (' + lock.lockedFill + ', other wheels ' + lock.freeFill + ')');
+  check(lock.padlock === 'visible' && lock.freePadlock === 'hidden', 'the padlock is shown on the locked wheel only');
+  await press(['4']);
   s = await info();
-  check(/locked/.test(s.message) && s.selected === null, 'two players: the wheel the other player just turned is refused');
-  check(await page.evaluate(() => document.querySelectorAll('#board .wheel.locked').length === 1), 'the locked wheel is marked');
+  check(/Wheel 4 is locked/.test(s.message) && /other player has just turned it/.test(s.message) && s.selected === null, 'key 4 is refused and the message line says why: "' + s.message + '"');
   await shot('12-locked-wheel-dev-view');
+  await press(['2', 'ArrowRight', 'ArrowLeft', 'Enter']);
+  lock = await lockInfo();
+  check(lock.current === 1 && lock.locked.join() === '2', 'player 2 turned wheel 2: for player 1 wheel 2 is locked and wheel 4 is free again');
+  await press(['z']);
+  lock = await lockInfo();
+  check(lock.current === 2 && lock.locked.join() === '4', 'undo of that move: player 2 is to move and wheel 4 is locked again');
+  await shot('12a-locked-wheel-player-2-side');
+
+  // The same with wheel 5, and then the exception: the last chip of the
+  // player to move sits in wheel 5, so wheel 5 is not locked.
+  await page.goto(pageUrl('dev=two_player&start=1&fast=1'));
+  await page.waitForFunction(() => window.Downfall && window.Downfall.game);
+  await press(['5', 'ArrowRight', 'ArrowLeft', 'Enter']);
+  lock = await lockInfo();
+  check(lock.locked.join() === '5', 'player 1 turned wheel 5: wheel 5 is locked for player 2');
+  // Check set-up only: the engine state is edited so that player 2 has nine
+  // chips in the tray, in order, and the last one in a slot of wheel 5.
+  const lastChipInWheel5 = (game, slot) => {
+    const side = game.state.sides[1];
+    const ids = Object.values(game.chips).filter((c) => c.owner === 2).sort((a, b) => a.colour - b.colour || a.number - b.number).map((c) => c.id);
+    side.chutes.left = [];
+    side.chutes.right = [];
+    side.slots = side.slots.map((slots) => slots.map(() => null));
+    side.tray = ids.slice(0, 9);
+    side.slots[4][slot] = ids[9];
+  };
+  // Find, with the engine, a slot that keeps the chip while wheel 5 is moved one step and back.
+  let keepSlot = -1;
+  for (let slot = 0; slot < 5 && keepSlot < 0; slot++) {
+    const trial = createGame({ geometry: presetValues, geometryName: presetName });
+    lastChipInWheel5(trial, slot);
+    trial.selectWheel(5);
+    trial.turn('right');
+    trial.turn('left');
+    trial.endTurn();
+    if (!trial.isOver && trial.state.sides[1].slots[4][slot] !== null && trial.legalWheels().includes(5)) keepSlot = slot;
+  }
+  check(keepSlot >= 0, 'the engine has a position for the wheel 5 exception (slot ' + (keepSlot + 1) + ')');
+  await page.goto(pageUrl('dev=two_player&start=1&fast=1'));
+  await page.waitForFunction(() => window.Downfall && window.Downfall.game);
+  await page.evaluate('(' + lastChipInWheel5.toString() + ')(window.Downfall.game, ' + keepSlot + ')');
+  // A selection and its undo make the picture follow the edited state.
+  await press(['1', 'z', '5', 'ArrowRight', 'ArrowLeft', 'Enter']);
+  lock = await lockInfo();
+  s = await info();
+  check(lock.current === 2 && lock.lastTurn.wheel === 5 && lock.lastTurn.player === 1, 'exception set-up: player 1 has just turned wheel 5, player 2 is to move');
+  check(await page.evaluate(() => window.Downfall.game.state.sides[1].tray.length === 9 && window.Downfall.game.state.sides[1].slots[4].filter((id) => id !== null).length === 1), 'exception set-up: the last chip of player 2 is in wheel 5');
+  check(lock.locked.length === 0 && lock.panel === 'none' && lock.freePadlock === 'hidden', 'exception: wheel 5 is not locked and not greyed out');
+  await press(['5']);
+  s = await info();
+  check(s.selected === 5 && /Wheel 5 selected/.test(s.message), 'exception: player 2 can select wheel 5');
+  await shot('12b-wheel-5-exception-not-locked');
 
   // 9. Other window sizes.
   await page.setViewportSize({ width: 1024, height: 640 });

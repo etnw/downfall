@@ -22,9 +22,9 @@ function refusalText(reason, game, action) {
     case 'must_turn_first':
       return 'Turn a wheel before ending the turn.';
     case 'opponent_just_turned':
-      return 'Wheel ' + action.wheel + ' is locked: the other player has just turned it.';
+      return 'Wheel ' + action.wheel + ' is locked (greyed out): the other player has just turned it. Choose another wheel for this turn.';
     case 'three_in_a_row':
-      return 'Wheel ' + action.wheel + ' is locked: you turned it three turns in a row.';
+      return 'Wheel ' + action.wheel + ' is locked (greyed out): you turned it three turns in a row. Choose another wheel for this turn.';
     case 'game_over':
       return 'The game is over. Z steps back, R restarts.';
     case 'nothing_to_undo':
