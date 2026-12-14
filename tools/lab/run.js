@@ -265,6 +265,7 @@ export async function executeRun(plan, { workers = null, dataDir = DEFAULT_DATA_
   const aggregates = plan.batches.map(() => newAggregate());
   let mismatches = 0;
   let done = 0;
+  const code = gitInfo();
   const started = Date.now();
   await runTasks(plan, tasks, workerCount, (result) => {
     for (const row of result.rows) {
@@ -305,7 +306,7 @@ export async function executeRun(plan, { workers = null, dataDir = DEFAULT_DATA_
     const manifest = {
       run: plan.runId,
       created: new Date().toISOString(),
-      code: gitInfo(),
+      code,
       node: process.version,
       argv,
       seed: plan.seed,

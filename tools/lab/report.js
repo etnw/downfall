@@ -83,7 +83,7 @@ export function sweepMarkdown(sweep) {
   out += 'Caveat: few games per preset, so a single preset is noisy. Read the intervals, not the ranking.\n\n';
   for (const a of sweep.analysis) {
     out += '### ' + a.group + ' (' + a.presets + ' presets, ' + a.games_per_preset + ' games each)\n\n';
-    const q = (o) => Object.keys(o).map((k) => pct(o[k]));
+    const q = (o) => [0, 0.1, 0.25, 0.5, 0.75, 0.9, 1].map((k) => pct(o[k]));
     out += table(['quantile over presets', 'min', '10%', '25%', 'median', '75%', '90%', 'max'], [
       ['player 1 share of decided', ...q(a.side_share_quantiles)],
       ['interference rate', ...q(a.interference_quantiles)],
