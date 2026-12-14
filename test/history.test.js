@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createGame, replay, makeRng, ReplayError, LOG_FORMAT } from '../src/engine/index.js';
+import { createGame, replay, makeRng, ReplayError, SetupError, LOG_FORMAT } from '../src/engine/index.js';
 import { loadPreset } from '../src/engine/load-node.js';
 import { miniGeometry, columnGeometry, miniScript, playScript, playTurn, press, ofType } from './helpers.js';
 
@@ -497,4 +497,56 @@ test('single-action undo and undoMove can be mixed', () => {
   for (let i = 0; i < 5; i++) assert.equal(game.redo().ok, true);
   assert.deepEqual(game.getState(), afterTurn);
   assert.equal(game.redo().reason, 'nothing_to_redo');
+});
+
+// ---- starting player ----
+
+test('starting player: player 2 starts, the log stores it and the first action is player 2\'s', () => {
+  const game = createGame({ geometry: miniGeometry(), firstPlayer: 2 });
+  assert.equal(game.currentPlayer, 2);
+  assert.equal(game.setup.firstPlayer, 2);
+  playTurn(game, 1, [['left', 2]]);
+  assert.equal(game.currentPlayer, 1);
+  const log = game.exportLog();
+  assert.equal(log.setup.firstPlayer, 2);
+  assert.deepEqual(log.actions.map((a) => a.player), [2, 2, 2, 2]);
+  assert.equal(game.state.lastTurn.player, 2);
+});
+
+test('starting player: a game that player 2 started replays exactly, through JSON too', () => {
+  const options = { geometry: miniGeometry(), firstPlayer: 2, classicPenalty: true };
+  const game = randomGame(options, 77, 40);
+  assert.ok(game.history.length > 10);
+  const copy = replay(game.exportJSON());
+  assert.equal(copy.setup.firstPlayer, 2);
+  assert.deepEqual(copy.getState(), game.getState());
+  assert.deepEqual(copy.exportLog(), game.exportLog());
+  assert.deepEqual(copy.events(), game.events());
+  // The same actions with the other starting player do not fit the log.
+  const log = game.exportLog();
+  assert.throws(() => replay({ ...log, setup: { ...log.setup, firstPlayer: 1 } }), ReplayError);
+});
+
+test('starting player: undo goes back to the start with player 2 to move', () => {
+  const game = createGame({ geometry: miniGeometry(), firstPlayer: 2 });
+  playTurn(game, 1, [['left', 2]]);
+  playTurn(game, 2, [['right', 1]]);
+  while (game.canUndo()) game.undoMove();
+  assert.equal(game.currentPlayer, 2);
+  assert.equal(game.state.turnNumber, 1);
+  assert.deepEqual(game.getState(), createGame({ geometry: miniGeometry(), firstPlayer: 2 }).getState());
+});
+
+test('starting player: the first turn has no locked wheel, whoever starts', () => {
+  for (const firstPlayer of [1, 2]) {
+    const game = createGame({ geometry: miniGeometry(), firstPlayer });
+    assert.equal(game.legalWheels().length, game.board.wheels.length);
+  }
+});
+
+test('starting player: only 1 and 2 are accepted, 1 is the default', () => {
+  assert.equal(createGame({ geometry: miniGeometry() }).currentPlayer, 1);
+  for (const bad of [3, '2', 'random', -1]) {
+    assert.throws(() => createGame({ geometry: miniGeometry(), firstPlayer: bad }), SetupError, String(bad));
+  }
 });
