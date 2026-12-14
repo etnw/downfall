@@ -1,0 +1,253 @@
+{
+ "run": "20261214-b_best_estimate-d18be960",
+ "created": "2026-12-14T20:19:14.056Z",
+ "code": {
+  "commit": "9db18d7ec72e0b48098b805f5c2cd24f9f3747b2",
+  "branch": "analysis-lab",
+  "dirty": false
+ },
+ "node": "v22.23.5",
+ "argv": [
+  "--label",
+  "b_best_estimate",
+  "--preset",
+  "best_estimate",
+  "--games",
+  "1000",
+  "--null-games",
+  "0",
+  "--pairs",
+  "sequential:sequential,pipeline:pipeline,pipeline:sequential,sequential:pipeline"
+ ],
+ "seed": 1,
+ "game_seed": "mixSeed(seed, game_in_batch), see tools/lab/play.js",
+ "workers": 4,
+ "seconds": 85.7,
+ "games_per_second": 46.67444574095683,
+ "files": {
+  "games": {
+   "lines": 4000,
+   "files": [
+    {
+     "file": "games.jsonl.gz",
+     "bytes": 315686
+    }
+   ]
+  },
+  "positions": {
+   "lines": 26539,
+   "files": [
+    {
+     "file": "positions.jsonl.gz",
+     "bytes": 532577
+    }
+   ]
+  },
+  "logs": {
+   "lines": 493,
+   "files": [
+    {
+     "file": "logs.jsonl.gz",
+     "bytes": 886924
+    }
+   ]
+  }
+ },
+ "plan": {
+  "runId": "20261214-b_best_estimate-d18be960",
+  "seed": 1,
+  "turnCap": 400,
+  "sampleRate": 0.05,
+  "closeWithin": 2,
+  "params": {
+   "epsilon": 0.1,
+   "lookahead": 2,
+   "beam": 6,
+   "primedBonus": 400,
+   "exposedPenalty": 2000,
+   "secondTurnWeight": 0.7,
+   "opponentProgressWeight": 0.5,
+   "opponentExposedBonus": 300
+  },
+  "logFirst": 200,
+  "verify": false,
+  "rules": {
+   "mode": "two_player",
+   "variant": "standard",
+   "threeInARowLimit": false,
+   "classicPenalty": false,
+   "firstMover": "players alternate, player 1 starts the even game numbers of a batch"
+  },
+  "sweep": null,
+  "presets": [
+   {
+    "id": "best_estimate",
+    "base": "best_estimate",
+    "offsets": [
+     180,
+     60,
+     90,
+     45,
+     36
+    ],
+    "start_angles": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "warnings": 0,
+    "geometry": {
+     "status": "estimate",
+     "_comment": [
+      "PLACEHOLDER VALUES, NOT MEASURED. Nothing in this preset was checked against a physical copy of the game.",
+      "Diameters and centres are invented so that the linked wheels touch in the layout of the plan (wheel 1 top centre, 2 right, 3 left, 4 right, 5 bottom left, tray bottom right).",
+      "Start angles are all 0 (slot 1 at 12 o'clock). Side offsets are half a slot pitch per wheel (180, 60, 90, 45, 36), a fixed first guess taken from the hypothesis in plan section 4.2.",
+      "slotTolerance 8 was chosen so that every contact angle could be reached from a resting position with the earlier 10 and 9 degree key steps. It is more than enough for the 6 degree steps used now. The real slot width is unknown.",
+      "Tune these numbers against the real game (plan section 7, point 1) before trusting any result that depends on them."
+     ],
+     "slotTolerance": 8,
+     "contactGapTolerance": 0.5,
+     "chuteWheel": 1,
+     "trayWheel": 5,
+     "chuteAngles": {
+      "left": 300,
+      "right": 60
+     },
+     "trayExitAngle": 120,
+     "wheels": [
+      {
+       "id": 1,
+       "diameter": 50,
+       "x": 100,
+       "y": 30,
+       "startAngle": 0,
+       "sideOffset": 180,
+       "slotCount": 1,
+       "keyStep": 6
+      },
+      {
+       "id": 2,
+       "diameter": 76,
+       "x": 144.55,
+       "y": 74.55,
+       "startAngle": 0,
+       "sideOffset": 60,
+       "slotCount": 3,
+       "keyStep": 6
+      },
+      {
+       "id": 3,
+       "diameter": 64,
+       "x": 83.93,
+       "y": 109.55,
+       "startAngle": 0,
+       "sideOffset": 90,
+       "slotCount": 2,
+       "keyStep": 6
+      },
+      {
+       "id": 4,
+       "diameter": 88,
+       "x": 143.65,
+       "y": 156.54,
+       "startAngle": 0,
+       "sideOffset": 45,
+       "slotCount": 4,
+       "keyStep": 6
+      },
+      {
+       "id": 5,
+       "diameter": 100,
+       "x": 54.41,
+       "y": 186.05,
+       "startAngle": 0,
+       "sideOffset": 36,
+       "slotCount": 5,
+       "keyStep": 6
+      }
+     ],
+     "links": [
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       2,
+       4
+      ],
+      [
+       3,
+       4
+      ],
+      [
+       3,
+       5
+      ],
+      [
+       4,
+       5
+      ]
+     ],
+     "linkOverrides": {}
+    }
+   }
+  ],
+  "batches": [
+   {
+    "index": 0,
+    "kind": "main",
+    "preset": "best_estimate",
+    "policies": [
+     "sequential",
+     "sequential"
+    ],
+    "order": "1-2-3-4-5",
+    "games": 1000,
+    "firstGame": 1
+   },
+   {
+    "index": 1,
+    "kind": "main",
+    "preset": "best_estimate",
+    "policies": [
+     "pipeline",
+     "pipeline"
+    ],
+    "order": "1-2-3-4-5",
+    "games": 1000,
+    "firstGame": 1001
+   },
+   {
+    "index": 2,
+    "kind": "main",
+    "preset": "best_estimate",
+    "policies": [
+     "pipeline",
+     "sequential"
+    ],
+    "order": "1-2-3-4-5",
+    "games": 1000,
+    "firstGame": 2001
+   },
+   {
+    "index": 3,
+    "kind": "main",
+    "preset": "best_estimate",
+    "policies": [
+     "sequential",
+     "pipeline"
+    ],
+    "order": "1-2-3-4-5",
+    "games": 1000,
+    "firstGame": 3001
+   }
+  ],
+  "totalGames": 4000
+ }
+}

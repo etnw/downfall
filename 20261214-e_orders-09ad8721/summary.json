@@ -1,0 +1,3332 @@
+{
+ "run": "20261214-e_orders-09ad8721",
+ "games": 4000,
+ "seconds": 80.084,
+ "games_per_second": 49.94755506717946,
+ "workers": 4,
+ "engine_check": null,
+ "null_experiment": [],
+ "batches": [
+  {
+   "index": 0,
+   "kind": "main",
+   "preset": "diagram_3",
+   "policies": [
+    "sequential",
+    "sequential"
+   ],
+   "order": "5-4-3-2-1",
+   "games": 400,
+   "firstGame": 1,
+   "summary": {
+    "all": {
+     "games": 400,
+     "decided": 353,
+     "p1_win": {
+      "p": 0.36,
+      "lo": 0.31449710298654476,
+      "hi": 0.40816643638136574,
+      "n": 400
+     },
+     "p2_win": {
+      "p": 0.5225,
+      "lo": 0.4735685130017636,
+      "hi": 0.5710034181712508,
+      "n": 400
+     },
+     "stalled": {
+      "p": 0.1175,
+      "lo": 0.08952149033047882,
+      "hi": 0.1527556797282769,
+      "n": 400
+     },
+     "side_share": {
+      "p": 0.40793201133144474,
+      "lo": 0.35792201594221557,
+      "hi": 0.459924333810728,
+      "n": 353
+     },
+     "first_mover_win": {
+      "p": 0.4702549575070821,
+      "lo": 0.41878746129557765,
+      "hi": 0.5223628978553733,
+      "n": 353
+     },
+     "reasons": {
+      "finished": 0,
+      "own_wrong_order": 0,
+      "forced_wrong_order": 353,
+      "stalled": 47
+     },
+     "mean_turns": 122.815,
+     "median_turns": 72,
+     "mean_key_steps": 2378.735,
+     "players": [
+      {
+       "wins_finished": 0,
+       "wins_forced": 144,
+       "wins_own_error": 0,
+       "turns_per_game": 61.3775,
+       "key_steps_per_turn": 19.6348417579732,
+       "hops_per_turn": 0.31689136898700665,
+       "chips_per_turn": 0.3166469797564254,
+       "multi_chip_turn_share": 0.0004073153843020651,
+       "productive_turn_share": 0.3162396643721233,
+       "interference_rate": 0.0913608406989532,
+       "opponent_hops_per_turn": 0.09368253838947498
+      },
+      {
+       "wins_finished": 0,
+       "wins_forced": 209,
+       "wins_own_error": 0,
+       "turns_per_game": 61.4375,
+       "key_steps_per_turn": 19.1022990844354,
+       "hops_per_turn": 0.28976602238046795,
+       "chips_per_turn": 0.2896846388606307,
+       "multi_chip_turn_share": 0.0006917599186164802,
+       "productive_turn_share": 0.28899287894201425,
+       "interference_rate": 0.04992878942014242,
+       "opponent_hops_per_turn": 0.051841302136317394
+      }
+     ],
+     "interference_rate": 0.07063469445914587,
+     "hops_per_turn": 0.30332206977975,
+     "sampled_positions": 2433,
+     "garble_opportunity": {
+      "p": 0.8047677764077271,
+      "lo": 0.7885418460458249,
+      "hi": 0.8200327941769947,
+      "n": 2433
+     },
+     "zugzwang": {
+      "p": 0,
+      "lo": 1.0842021724855044e-19,
+      "hi": 0.001576466849548202,
+      "n": 2433
+     },
+     "close_within": 2,
+     "close_finish": {
+      "p": null,
+      "lo": null,
+      "hi": null,
+      "n": 0
+     },
+     "margins": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "p1_first": {
+     "games": 200,
+     "decided": 185,
+     "p1_win": {
+      "p": 0.355,
+      "lo": 0.29198518653239286,
+      "hi": 0.4234801551839203,
+      "n": 200
+     },
+     "p2_win": {
+      "p": 0.57,
+      "lo": 0.500703604055383,
+      "hi": 0.636657955116052,
+      "n": 200
+     },
+     "stalled": {
+      "p": 0.075,
+      "lo": 0.045974507057252416,
+      "hi": 0.12004459797332034,
+      "n": 200
+     },
+     "side_share": {
+      "p": 0.3837837837837838,
+      "lo": 0.3167464061080523,
+      "hi": 0.45554952868597615,
+      "n": 185
+     },
+     "first_mover_win": {
+      "p": 0.3837837837837838,
+      "lo": 0.3167464061080523,
+      "hi": 0.45554952868597615,
+      "n": 185
+     },
+     "reasons": {
+      "finished": 0,
+      "own_wrong_order": 0,
+      "forced_wrong_order": 185,
+      "stalled": 15
+     },
+     "mean_turns": 104.105,
+     "median_turns": 70,
+     "mean_key_steps": 1868.15,
+     "players": [
+      {
+       "wins_finished": 0,
+       "wins_forced": 71,
+       "wins_own_error": 0,
+       "turns_per_game": 52.23,
+       "key_steps_per_turn": 18.461133448209843,
+       "hops_per_turn": 0.3523836875358989,
+       "chips_per_turn": 0.3520964962665135,
+       "multi_chip_turn_share": 0.0002871912693854107,
+       "productive_turn_share": 0.3518093049971281,
+       "interference_rate": 0.1121960559065671,
+       "opponent_hops_per_turn": 0.11487650775416428
+      },
+      {
+       "wins_finished": 0,
+       "wins_forced": 114,
+       "wins_own_error": 0,
+       "turns_per_game": 51.875,
+       "key_steps_per_turn": 17.425060240963855,
+       "hops_per_turn": 0.32636144578313253,
+       "chips_per_turn": 0.3261686746987952,
+       "multi_chip_turn_share": 0.0009638554216867469,
+       "productive_turn_share": 0.3252048192771084,
+       "interference_rate": 0.04732530120481928,
+       "opponent_hops_per_turn": 0.0487710843373494
+      }
+     ],
+     "interference_rate": 0.0798712838000096,
+     "hops_per_turn": 0.3394169348254166,
+     "sampled_positions": 1003,
+     "garble_opportunity": {
+      "p": 0.7607178464606181,
+      "lo": 0.7333505587814768,
+      "hi": 0.7860955983896214,
+      "n": 1003
+     },
+     "zugzwang": {
+      "p": 0,
+      "lo": 2.168404344971009e-19,
+      "hi": 0.0038154959032284715,
+      "n": 1003
+     },
+     "close_within": 2,
+     "close_finish": {
+      "p": null,
+      "lo": null,
+      "hi": null,
+      "n": 0
+     },
+     "margins": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "p2_first": {
+     "games": 200,
+     "decided": 168,
+     "p1_win": {
+      "p": 0.365,
+      "lo": 0.3014041621876483,
+      "hi": 0.4336842594102984,
+      "n": 200
+     },
+     "p2_win": {
+      "p": 0.475,
+      "lo": 0.4069150074009861,
+      "hi": 0.54402729289493,
+      "n": 200
+     },
+     "stalled": {
+      "p": 0.16,
+      "lo": 0.11567342208544587,
+      "hi": 0.2171418619390124,
+      "n": 200
+     },
+     "side_share": {
+      "p": 0.43452380952380953,
+      "lo": 0.36185814941439387,
+      "hi": 0.5101169718600823,
+      "n": 168
+     },
+     "first_mover_win": {
+      "p": 0.5654761904761905,
+      "lo": 0.4898830281399178,
+      "hi": 0.6381418505856062,
+      "n": 168
+     },
+     "reasons": {
+      "finished": 0,
+      "own_wrong_order": 0,
+      "forced_wrong_order": 168,
+      "stalled": 32
+     },
+     "mean_turns": 141.525,
+     "median_turns": 74,
+     "mean_key_steps": 2889.32,
+     "players": [
+      {
+       "wins_finished": 0,
+       "wins_forced": 73,
+       "wins_own_error": 0,
+       "turns_per_game": 70.525,
+       "key_steps_per_turn": 20.504076568592698,
+       "hops_per_turn": 0.29060616802552286,
+       "chips_per_turn": 0.2903934774902517,
+       "multi_chip_turn_share": 0.0004962779156327543,
+       "productive_turn_share": 0.2898971995746189,
+       "interference_rate": 0.07593052109181142,
+       "opponent_hops_per_turn": 0.07798652959943282
+      },
+      {
+       "wins_finished": 0,
+       "wins_forced": 95,
+       "wins_own_error": 0,
+       "turns_per_game": 71,
+       "key_steps_per_turn": 20.32774647887324,
+       "hops_per_turn": 0.2630281690140845,
+       "chips_per_turn": 0.2630281690140845,
+       "multi_chip_turn_share": 0.0004929577464788732,
+       "productive_turn_share": 0.26253521126760565,
+       "interference_rate": 0.051830985915492955,
+       "opponent_hops_per_turn": 0.054084507042253524
+      }
+     ],
+     "interference_rate": 0.06384031089913443,
+     "hops_per_turn": 0.2767708885355944,
+     "sampled_positions": 1430,
+     "garble_opportunity": {
+      "p": 0.8356643356643356,
+      "lo": 0.8155622307344415,
+      "hi": 0.8539677926656328,
+      "n": 1430
+     },
+     "zugzwang": {
+      "p": 0,
+      "lo": 0,
+      "hi": 0.0026792359769726307,
+      "n": 1430
+     },
+     "close_within": 2,
+     "close_finish": {
+      "p": null,
+      "lo": null,
+      "hi": null,
+      "n": 0
+     },
+     "margins": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    }
+   }
+  },
+  {
+   "index": 1,
+   "kind": "main",
+   "preset": "diagram_3",
+   "policies": [
+    "pipeline",
+    "pipeline"
+   ],
+   "order": "5-4-3-2-1",
+   "games": 400,
+   "firstGame": 401,
+   "summary": {
+    "all": {
+     "games": 400,
+     "decided": 391,
+     "p1_win": {
+      "p": 0.46,
+      "lo": 0.4117689359158348,
+      "hi": 0.5089920753321397,
+      "n": 400
+     },
+     "p2_win": {
+      "p": 0.5175,
+      "lo": 0.4685967396420818,
+      "hi": 0.5660703179369293,
+      "n": 400
+     },
+     "stalled": {
+      "p": 0.0225,
+      "lo": 0.011881448169963291,
+      "hi": 0.04220312360273175,
+      "n": 400
+     },
+     "side_share": {
+      "p": 0.47058823529411764,
+      "lo": 0.42163992449113197,
+      "hi": 0.5201088679360085,
+      "n": 391
+     },
+     "first_mover_win": {
+      "p": 0.5959079283887468,
+      "lo": 0.546562568618992,
+      "hi": 0.6433870212925067,
+      "n": 391
+     },
+     "reasons": {
+      "finished": 0,
+      "own_wrong_order": 0,
+      "forced_wrong_order": 391,
+      "stalled": 9
+     },
+     "mean_turns": 104.3075,
+     "median_turns": 84,
+     "mean_key_steps": 1528.4475,
+     "players": [
+      {
+       "wins_finished": 0,
+       "wins_forced": 184,
+       "wins_own_error": 0,
+       "turns_per_game": 52.14,
+       "key_steps_per_turn": 14.395042194092827,
+       "hops_per_turn": 0.5066168009205984,
+       "chips_per_turn": 0.5002397391637898,
+       "multi_chip_turn_share": 0.15559071729957805,
+       "productive_turn_share": 0.3446010740314538,
+       "interference_rate": 0.07834675872650557,
+       "opponent_hops_per_turn": 0.08165515918680476
+      },
+      {
+       "wins_finished": 0,
+       "wins_forced": 207,
+       "wins_own_error": 0,
+       "turns_per_game": 52.1675,
+       "key_steps_per_turn": 14.911391191833996,
+       "hops_per_turn": 0.497675755978339,
+       "chips_per_turn": 0.4915416686634399,
+       "multi_chip_turn_share": 0.15498154981549817,
+       "productive_turn_share": 0.3365121962907941,
+       "interference_rate": 0.08626060286576892,
+       "opponent_hops_per_turn": 0.08932764652321848
+      }
+     ],
+     "interference_rate": 0.08230472401313424,
+     "hops_per_turn": 0.5021450998250365,
+     "sampled_positions": 2012,
+     "garble_opportunity": {
+      "p": 0.44831013916500995,
+      "lo": 0.4266981799825113,
+      "hi": 0.4701191096299265,
+      "n": 2012
+     },
+     "zugzwang": {
+      "p": 0,
+      "lo": 0,
+      "hi": 0.0019057052895425908,
+      "n": 2012
+     },
+     "close_within": 2,
+     "close_finish": {
+      "p": null,
+      "lo": null,
+      "hi": null,
+      "n": 0
+     },
+     "margins": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "p1_first": {
+     "games": 200,
+     "decided": 196,
+     "p1_win": {
+      "p": 0.555,
+      "lo": 0.4857317563236392,
+      "hi": 0.6221951830253456,
+      "n": 200
+     },
+     "p2_win": {
+      "p": 0.425,
+      "lo": 0.35853495209243025,
+      "hi": 0.4942919487953179,
+      "n": 200
+     },
+     "stalled": {
+      "p": 0.02,
+      "lo": 0.007804300176394188,
+      "hi": 0.050287865505193874,
+      "n": 200
+     },
+     "side_share": {
+      "p": 0.5663265306122449,
+      "lo": 0.4963284179097933,
+      "hi": 0.633774623699161,
+      "n": 196
+     },
+     "first_mover_win": {
+      "p": 0.5663265306122449,
+      "lo": 0.4963284179097933,
+      "hi": 0.633774623699161,
+      "n": 196
+     },
+     "reasons": {
+      "finished": 0,
+      "own_wrong_order": 0,
+      "forced_wrong_order": 196,
+      "stalled": 4
+     },
+     "mean_turns": 104.015,
+     "median_turns": 82,
+     "mean_key_steps": 1508.515,
+     "players": [
+      {
+       "wins_finished": 0,
+       "wins_forced": 111,
+       "wins_own_error": 0,
+       "turns_per_game": 52.285,
+       "key_steps_per_turn": 14.045806636702688,
+       "hops_per_turn": 0.5001434445825763,
+       "chips_per_turn": 0.49899588792196614,
+       "multi_chip_turn_share": 0.1571196327818686,
+       "productive_turn_share": 0.34187625514009756,
+       "interference_rate": 0.08138089318160084,
+       "opponent_hops_per_turn": 0.08520608205030124
+      },
+      {
+       "wins_finished": 0,
+       "wins_forced": 85,
+       "wins_own_error": 0,
+       "turns_per_game": 51.73,
+       "key_steps_per_turn": 14.964817320703654,
+       "hops_per_turn": 0.502416392808815,
+       "chips_per_turn": 0.4912043301759134,
+       "multi_chip_turn_share": 0.15783877827179588,
+       "productive_turn_share": 0.33336555190411754,
+       "interference_rate": 0.07935433984148463,
+       "opponent_hops_per_turn": 0.08244732263676784
+      }
+     ],
+     "interference_rate": 0.08037302312166514,
+     "hops_per_turn": 0.5012738547324905,
+     "sampled_positions": 976,
+     "garble_opportunity": {
+      "p": 0.45286885245901637,
+      "lo": 0.4218850065158839,
+      "hi": 0.48422226633311527,
+      "n": 976
+     },
+     "zugzwang": {
+      "p": 0,
+      "lo": 0,
+      "hi": 0.0039206337024270035,
+      "n": 976
+     },
+     "close_within": 2,
+     "close_finish": {
+      "p": null,
+      "lo": null,
+      "hi": null,
+      "n": 0
+     },
+     "margins": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "p2_first": {
+     "games": 200,
+     "decided": 195,
+     "p1_win": {
+      "p": 0.365,
+      "lo": 0.3014041621876483,
+      "hi": 0.4336842594102984,
+      "n": 200
+     },
+     "p2_win": {
+      "p": 0.61,
+      "lo": 0.5409361758928832,
+      "hi": 0.6749177028050861,
+      "n": 200
+     },
+     "stalled": {
+      "p": 0.025,
+      "lo": 0.010724561470787711,
+      "hi": 0.05717914415161715,
+      "n": 200
+     },
+     "side_share": {
+      "p": 0.37435897435897436,
+      "lo": 0.3094744618012988,
+      "hi": 0.4440982312367777,
+      "n": 195
+     },
+     "first_mover_win": {
+      "p": 0.6256410256410256,
+      "lo": 0.5559017687632222,
+      "hi": 0.6905255381987012,
+      "n": 195
+     },
+     "reasons": {
+      "finished": 0,
+      "own_wrong_order": 0,
+      "forced_wrong_order": 195,
+      "stalled": 5
+     },
+     "mean_turns": 104.6,
+     "median_turns": 86,
+     "mean_key_steps": 1548.38,
+     "players": [
+      {
+       "wins_finished": 0,
+       "wins_forced": 73,
+       "wins_own_error": 0,
+       "turns_per_game": 51.995,
+       "key_steps_per_turn": 14.74622559861525,
+       "hops_per_turn": 0.5131262621405904,
+       "chips_per_turn": 0.5014905279353784,
+       "multi_chip_turn_share": 0.1540532743533032,
+       "productive_turn_share": 0.34734109048947015,
+       "interference_rate": 0.07529570150976056,
+       "opponent_hops_per_turn": 0.07808443119530724
+      },
+      {
+       "wins_finished": 0,
+       "wins_forced": 122,
+       "wins_own_error": 0,
+       "turns_per_game": 52.605,
+       "key_steps_per_turn": 14.85885372112917,
+       "hops_per_turn": 0.4930139720558882,
+       "chips_per_turn": 0.49187339606501285,
+       "multi_chip_turn_share": 0.15217184678262521,
+       "productive_turn_share": 0.339606501283148,
+       "interference_rate": 0.09305199125558407,
+       "opponent_hops_per_turn": 0.09609352723125178
+      }
+     ],
+     "interference_rate": 0.08422562141491396,
+     "hops_per_turn": 0.5030114722753346,
+     "sampled_positions": 1036,
+     "garble_opportunity": {
+      "p": 0.444015444015444,
+      "lo": 0.4140218481601968,
+      "hi": 0.47442269954783867,
+      "n": 1036
+     },
+     "zugzwang": {
+      "p": 0,
+      "lo": 0,
+      "hi": 0.003694408840731127,
+      "n": 1036
+     },
+     "close_within": 2,
+     "close_finish": {
+      "p": null,
+      "lo": null,
+      "hi": null,
+      "n": 0
+     },
+     "margins": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    }
+   }
+  },
+  {
+   "index": 2,
+   "kind": "main",
+   "preset": "diagram_3",
+   "policies": [
+    "pipeline",
+    "sequential"
+   ],
+   "order": "5-4-3-2-1",
+   "games": 400,
+   "firstGame": 801,
+   "summary": {
+    "all": {
+     "games": 400,
+     "decided": 370,
+     "p1_win": {
+      "p": 0.85,
+      "lo": 0.8116856255682138,
+      "hi": 0.8816555260120097,
+      "n": 400
+     },
+     "p2_win": {
+      "p": 0.075,
+      "lo": 0.053037406335715714,
+      "hi": 0.10504833817401285,
+      "n": 400
+     },
+     "stalled": {
+      "p": 0.075,
+      "lo": 0.053037406335715714,
+      "hi": 0.10504833817401285,
+      "n": 400
+     },
+     "side_share": {
+      "p": 0.918918918918919,
+      "lo": 0.8866111490605513,
+      "hi": 0.9426170588221456,
+      "n": 370
+     },
+     "first_mover_win": {
+      "p": 0.5054054054054054,
+      "lo": 0.45466746282339365,
+      "hi": 0.5560322559879959,
+      "n": 370
+     },
+     "reasons": {
+      "finished": 0,
+      "own_wrong_order": 0,
+      "forced_wrong_order": 370,
+      "stalled": 30
+     },
+     "mean_turns": 114.5075,
+     "median_turns": 73,
+     "mean_key_steps": 1825.72,
+     "players": [
+      {
+       "wins_finished": 0,
+       "wins_forced": 340,
+       "wins_own_error": 0,
+       "turns_per_game": 57.4475,
+       "key_steps_per_turn": 13.598024283041038,
+       "hops_per_turn": 0.4222115844901867,
+       "chips_per_turn": 0.41999216676095563,
+       "multi_chip_turn_share": 0.13603725140345532,
+       "productive_turn_share": 0.28395491535750034,
+       "interference_rate": 0.10148396361895644,
+       "opponent_hops_per_turn": 0.1030506114278254
+      },
+      {
+       "wins_finished": 0,
+       "wins_forced": 30,
+       "wins_own_error": 0,
+       "turns_per_game": 57.06,
+       "key_steps_per_turn": 18.306125131440588,
+       "hops_per_turn": 0.31764808973010866,
+       "chips_per_turn": 0.3176042762004907,
+       "multi_chip_turn_share": 0.002847879425166491,
+       "productive_turn_share": 0.31475639677532424,
+       "interference_rate": 0.08793375394321766,
+       "opponent_hops_per_turn": 0.09135120925341746
+      }
+     ],
+     "interference_rate": 0.09473178612754624,
+     "hops_per_turn": 0.3701067615658363,
+     "sampled_positions": 2270,
+     "garble_opportunity": {
+      "p": 0.6356828193832599,
+      "lo": 0.615671814566201,
+      "hi": 0.6552353585631849,
+      "n": 2270
+     },
+     "zugzwang": {
+      "p": 0,
+      "lo": 0,
+      "hi": 0.0016894756433341704,
+      "n": 2270
+     },
+     "close_within": 2,
+     "close_finish": {
+      "p": null,
+      "lo": null,
+      "hi": null,
+      "n": 0
+     },
+     "margins": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "p1_first": {
+     "games": 200,
+     "decided": 185,
+     "p1_win": {
+      "p": 0.855,
+      "lo": 0.7995121871510563,
+      "hi": 0.8971071486469359,
+      "n": 200
+     },
+     "p2_win": {
+      "p": 0.07,
+      "lo": 0.04215178292291873,
+      "hi": 0.11405578216683726,
+      "n": 200
+     },
+     "stalled": {
+      "p": 0.075,
+      "lo": 0.045974507057252416,
+      "hi": 0.12004459797332034,
+      "n": 200
+     },
+     "side_share": {
+      "p": 0.9243243243243243,
+      "lo": 0.8769950203723583,
+      "hi": 0.954389589798282,
+      "n": 185
+     },
+     "first_mover_win": {
+      "p": 0.9243243243243243,
+      "lo": 0.8769950203723583,
+      "hi": 0.954389589798282,
+      "n": 185
+     },
+     "reasons": {
+      "finished": 0,
+      "own_wrong_order": 0,
+      "forced_wrong_order": 185,
+      "stalled": 15
+     },
+     "mean_turns": 110.995,
+     "median_turns": 73,
+     "mean_key_steps": 1763.47,
+     "players": [
+      {
+       "wins_finished": 0,
+       "wins_forced": 171,
+       "wins_own_error": 0,
+       "turns_per_game": 55.925,
+       "key_steps_per_turn": 13.922127849798837,
+       "hops_per_turn": 0.4404112650871703,
+       "chips_per_turn": 0.43826553419758607,
+       "multi_chip_turn_share": 0.14045596781403666,
+       "productive_turn_share": 0.2978095663835494,
+       "interference_rate": 0.10585605721949039,
+       "opponent_hops_per_turn": 0.10764416629414394
+      },
+      {
+       "wins_finished": 0,
+       "wins_forced": 14,
+       "wins_own_error": 0,
+       "turns_per_game": 55.07,
+       "key_steps_per_turn": 17.88405665516615,
+       "hops_per_turn": 0.32531323769747594,
+       "chips_per_turn": 0.32531323769747594,
+       "multi_chip_turn_share": 0.0034501543490103505,
+       "productive_turn_share": 0.3218630833484656,
+       "interference_rate": 0.08298529144724896,
+       "opponent_hops_per_turn": 0.08625385872525876
+      }
+     ],
+     "interference_rate": 0.09450876165593045,
+     "hops_per_turn": 0.38330555430424795,
+     "sampled_positions": 1082,
+     "garble_opportunity": {
+      "p": 0.6081330868761553,
+      "lo": 0.578711691069723,
+      "hi": 0.636789354386631,
+      "n": 1082
+     },
+     "zugzwang": {
+      "p": 0,
+      "lo": 0,
+      "hi": 0.0035379009240390125,
+      "n": 1082
+     },
+     "close_within": 2,
+     "close_finish": {
+      "p": null,
+      "lo": null,
+      "hi": null,
+      "n": 0
+     },
+     "margins": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "p2_first": {
+     "games": 200,
+     "decided": 185,
+     "p1_win": {
+      "p": 0.845,
+      "lo": 0.7883919410627441,
+      "hi": 0.8886043148536146,
+      "n": 200
+     },
+     "p2_win": {
+      "p": 0.08,
+      "lo": 0.04984015517626642,
+      "hi": 0.12599048979512317,
+      "n": 200
+     },
+     "stalled": {
+      "p": 0.075,
+      "lo": 0.045974507057252416,
+      "hi": 0.12004459797332034,
+      "n": 200
+     },
+     "side_share": {
+      "p": 0.9135135135135135,
+      "lo": 0.8641381160988644,
+      "hi": 0.9460647205642438,
+      "n": 185
+     },
+     "first_mover_win": {
+      "p": 0.08648648648648649,
+      "lo": 0.053935279435756184,
+      "hi": 0.13586188390113568,
+      "n": 185
+     },
+     "reasons": {
+      "finished": 0,
+      "own_wrong_order": 0,
+      "forced_wrong_order": 185,
+      "stalled": 15
+     },
+     "mean_turns": 118.02,
+     "median_turns": 72,
+     "mean_key_steps": 1887.97,
+     "players": [
+      {
+       "wins_finished": 0,
+       "wins_forced": 169,
+       "wins_own_error": 0,
+       "turns_per_game": 58.97,
+       "key_steps_per_turn": 13.290656265897914,
+       "hops_per_turn": 0.4049516703408513,
+       "chips_per_turn": 0.40266237069696453,
+       "multi_chip_turn_share": 0.1318467017127353,
+       "productive_turn_share": 0.27081566898422926,
+       "interference_rate": 0.09733762930303544,
+       "opponent_hops_per_turn": 0.09869425131422757
+      },
+      {
+       "wins_finished": 0,
+       "wins_forced": 16,
+       "wins_own_error": 0,
+       "turns_per_game": 59.05,
+       "key_steps_per_turn": 18.699745977984758,
+       "hops_per_turn": 0.31049957662997457,
+       "chips_per_turn": 0.3104149026248942,
+       "multi_chip_turn_share": 0.002286198137171888,
+       "productive_turn_share": 0.3081287044877223,
+       "interference_rate": 0.09254868755292125,
+       "opponent_hops_per_turn": 0.09610499576629974
+      }
+     ],
+     "interference_rate": 0.0949415353329944,
+     "hops_per_turn": 0.3576936112523301,
+     "sampled_positions": 1188,
+     "garble_opportunity": {
+      "p": 0.6607744107744108,
+      "lo": 0.6333719151438996,
+      "hi": 0.6871404750931923,
+      "n": 1188
+     },
+     "zugzwang": {
+      "p": 0,
+      "lo": 0,
+      "hi": 0.0032232471160597177,
+      "n": 1188
+     },
+     "close_within": 2,
+     "close_finish": {
+      "p": null,
+      "lo": null,
+      "hi": null,
+      "n": 0
+     },
+     "margins": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    }
+   }
+  },
+  {
+   "index": 3,
+   "kind": "main",
+   "preset": "diagram_3",
+   "policies": [
+    "sequential",
+    "pipeline"
+   ],
+   "order": "5-4-3-2-1",
+   "games": 400,
+   "firstGame": 1201,
+   "summary": {
+    "all": {
+     "games": 400,
+     "decided": 382,
+     "p1_win": {
+      "p": 0.445,
+      "lo": 0.3970499227484684,
+      "hi": 0.4939964677174965,
+      "n": 400
+     },
+     "p2_win": {
+      "p": 0.51,
+      "lo": 0.4611481516482723,
+      "hi": 0.558661595539734,
+      "n": 400
+     },
+     "stalled": {
+      "p": 0.045,
+      "lo": 0.028651223384090457,
+      "hi": 0.07000527956161895,
+      "n": 400
+     },
+     "side_share": {
+      "p": 0.46596858638743455,
+      "lo": 0.41653103492157384,
+      "hi": 0.5160837997670653,
+      "n": 382
+     },
+     "first_mover_win": {
+      "p": 0.5104712041884817,
+      "lo": 0.4604868570514232,
+      "hi": 0.5602470399674572,
+      "n": 382
+     },
+     "reasons": {
+      "finished": 0,
+      "own_wrong_order": 0,
+      "forced_wrong_order": 382,
+      "stalled": 18
+     },
+     "mean_turns": 107.0625,
+     "median_turns": 77,
+     "mean_key_steps": 1648.745,
+     "players": [
+      {
+       "wins_finished": 0,
+       "wins_forced": 178,
+       "wins_own_error": 0,
+       "turns_per_game": 53.515,
+       "key_steps_per_turn": 16.606839203961506,
+       "hops_per_turn": 0.34934130617583853,
+       "chips_per_turn": 0.34929459030178456,
+       "multi_chip_turn_share": 0.0008408857329720639,
+       "productive_turn_share": 0.3484537045688125,
+       "interference_rate": 0.10945529290853032,
+       "opponent_hops_per_turn": 0.11300569933663458
+      },
+      {
+       "wins_finished": 0,
+       "wins_forced": 204,
+       "wins_own_error": 0,
+       "turns_per_game": 53.5475,
+       "key_steps_per_turn": 14.193566459685327,
+       "hops_per_turn": 0.444371819412671,
+       "chips_per_turn": 0.4436715066062841,
+       "multi_chip_turn_share": 0.13833512302161632,
+       "productive_turn_share": 0.3053363835846678,
+       "interference_rate": 0.09865073065969467,
+       "opponent_hops_per_turn": 0.09977123114991363
+      }
+     ],
+     "interference_rate": 0.10405137186223,
+     "hops_per_turn": 0.3968709865732633,
+     "sampled_positions": 2107,
+     "garble_opportunity": {
+      "p": 0.6222116753678215,
+      "lo": 0.6013046779869017,
+      "hi": 0.6426738375018967,
+      "n": 2107
+     },
+     "zugzwang": {
+      "p": 0,
+      "lo": 0,
+      "hi": 0.001819937602139355,
+      "n": 2107
+     },
+     "close_within": 2,
+     "close_finish": {
+      "p": null,
+      "lo": null,
+      "hi": null,
+      "n": 0
+     },
+     "margins": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "p1_first": {
+     "games": 200,
+     "decided": 191,
+     "p1_win": {
+      "p": 0.455,
+      "lo": 0.38748099090226035,
+      "hi": 0.5242151496303886,
+      "n": 200
+     },
+     "p2_win": {
+      "p": 0.5,
+      "lo": 0.43135962209034523,
+      "hi": 0.5686403779096547,
+      "n": 200
+     },
+     "stalled": {
+      "p": 0.045,
+      "lo": 0.023852271724704166,
+      "hi": 0.08329759366096785,
+      "n": 200
+     },
+     "side_share": {
+      "p": 0.47643979057591623,
+      "lo": 0.40677298473549567,
+      "hi": 0.5470356475073107,
+      "n": 191
+     },
+     "first_mover_win": {
+      "p": 0.47643979057591623,
+      "lo": 0.40677298473549567,
+      "hi": 0.5470356475073107,
+      "n": 191
+     },
+     "reasons": {
+      "finished": 0,
+      "own_wrong_order": 0,
+      "forced_wrong_order": 191,
+      "stalled": 9
+     },
+     "mean_turns": 103.075,
+     "median_turns": 76,
+     "mean_key_steps": 1589.74,
+     "players": [
+      {
+       "wins_finished": 0,
+       "wins_forced": 91,
+       "wins_own_error": 0,
+       "turns_per_game": 51.765,
+       "key_steps_per_turn": 16.474741620786247,
+       "hops_per_turn": 0.35284458611030617,
+       "chips_per_turn": 0.35284458611030617,
+       "multi_chip_turn_share": 0.00038636144112817543,
+       "productive_turn_share": 0.35245822466917803,
+       "interference_rate": 0.11532889017676036,
+       "opponent_hops_per_turn": 0.1193856853086062
+      },
+      {
+       "wins_finished": 0,
+       "wins_forced": 100,
+       "wins_own_error": 0,
+       "turns_per_game": 51.31,
+       "key_steps_per_turn": 14.362210095497954,
+       "hops_per_turn": 0.4505944260378094,
+       "chips_per_turn": 0.4500097446891444,
+       "multi_chip_turn_share": 0.14636523094913273,
+       "productive_turn_share": 0.30364451374001167,
+       "interference_rate": 0.10046774507893198,
+       "opponent_hops_per_turn": 0.10183200155915026
+      }
+     ],
+     "interference_rate": 0.10793111811787533,
+     "hops_per_turn": 0.40150375939849625,
+     "sampled_positions": 982,
+     "garble_opportunity": {
+      "p": 0.6293279022403259,
+      "lo": 0.5986698246402464,
+      "hi": 0.6589780571289952,
+      "n": 982
+     },
+     "zugzwang": {
+      "p": 0,
+      "lo": 0,
+      "hi": 0.0038967720574988917,
+      "n": 982
+     },
+     "close_within": 2,
+     "close_finish": {
+      "p": null,
+      "lo": null,
+      "hi": null,
+      "n": 0
+     },
+     "margins": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "p2_first": {
+     "games": 200,
+     "decided": 191,
+     "p1_win": {
+      "p": 0.435,
+      "lo": 0.368156071588974,
+      "hi": 0.5042939091804078,
+      "n": 200
+     },
+     "p2_win": {
+      "p": 0.52,
+      "lo": 0.4510366005581654,
+      "hi": 0.5882095592051018,
+      "n": 200
+     },
+     "stalled": {
+      "p": 0.045,
+      "lo": 0.023852271724704166,
+      "hi": 0.08329759366096785,
+      "n": 200
+     },
+     "side_share": {
+      "p": 0.45549738219895286,
+      "lo": 0.386440179688123,
+      "hi": 0.5263094589927335,
+      "n": 191
+     },
+     "first_mover_win": {
+      "p": 0.5445026178010471,
+      "lo": 0.4736905410072664,
+      "hi": 0.613559820311877,
+      "n": 191
+     },
+     "reasons": {
+      "finished": 0,
+      "own_wrong_order": 0,
+      "forced_wrong_order": 191,
+      "stalled": 9
+     },
+     "mean_turns": 111.05,
+     "median_turns": 80,
+     "mean_key_steps": 1707.75,
+     "players": [
+      {
+       "wins_finished": 0,
+       "wins_forced": 87,
+       "wins_own_error": 0,
+       "turns_per_game": 55.265,
+       "key_steps_per_turn": 16.73057088573238,
+       "hops_per_turn": 0.34605989324165387,
+       "chips_per_turn": 0.34596942006695014,
+       "multi_chip_turn_share": 0.001266624445851805,
+       "productive_turn_share": 0.34470279562109835,
+       "interference_rate": 0.1039536777345517,
+       "opponent_hops_per_turn": 0.10702976567447751
+      },
+      {
+       "wins_finished": 0,
+       "wins_forced": 104,
+       "wins_own_error": 0,
+       "turns_per_game": 55.785,
+       "key_steps_per_turn": 14.038451196558215,
+       "hops_per_turn": 0.43864838218159,
+       "chips_per_turn": 0.4378417137223268,
+       "multi_chip_turn_share": 0.13094917988706642,
+       "productive_turn_share": 0.3068925338352604,
+       "interference_rate": 0.0969794747692032,
+       "opponent_hops_per_turn": 0.09787577305727346
+      }
+     ],
+     "interference_rate": 0.1004502476361999,
+     "hops_per_turn": 0.3925709140027015,
+     "sampled_positions": 1125,
+     "garble_opportunity": {
+      "p": 0.616,
+      "lo": 0.5872301252994516,
+      "hi": 0.6439803474542103,
+      "n": 1125
+     },
+     "zugzwang": {
+      "p": 0,
+      "lo": 0,
+      "hi": 0.0034031346824922116,
+      "n": 1125
+     },
+     "close_within": 2,
+     "close_finish": {
+      "p": null,
+      "lo": null,
+      "hi": null,
+      "n": 0
+     },
+     "margins": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    }
+   }
+  },
+  {
+   "index": 4,
+   "kind": "main",
+   "preset": "diagram_3",
+   "policies": [
+    "hunter",
+    "hunter"
+   ],
+   "order": "5-4-3-2-1",
+   "games": 400,
+   "firstGame": 1601,
+   "summary": {
+    "all": {
+     "games": 400,
+     "decided": 400,
+     "p1_win": {
+      "p": 0.63,
+      "lo": 0.5816578813462162,
+      "hi": 0.6758688320978669,
+      "n": 400
+     },
+     "p2_win": {
+      "p": 0.37,
+      "lo": 0.32413116790213314,
+      "hi": 0.4183421186537838,
+      "n": 400
+     },
+     "stalled": {
+      "p": 0,
+      "lo": 0,
+      "hi": 0.009512640599680667,
+      "n": 400
+     },
+     "side_share": {
+      "p": 0.63,
+      "lo": 0.5816578813462162,
+      "hi": 0.6758688320978669,
+      "n": 400
+     },
+     "first_mover_win": {
+      "p": 0.56,
+      "lo": 0.511011885079453,
+      "hi": 0.6078465980485853,
+      "n": 400
+     },
+     "reasons": {
+      "finished": 0,
+      "own_wrong_order": 0,
+      "forced_wrong_order": 400,
+      "stalled": 0
+     },
+     "mean_turns": 40.45,
+     "median_turns": 40,
+     "mean_key_steps": 678.81,
+     "players": [
+      {
+       "wins_finished": 0,
+       "wins_forced": 252,
+       "wins_own_error": 0,
+       "turns_per_game": 20.29,
+       "key_steps_per_turn": 15.987925086249383,
+       "hops_per_turn": 0.6686791522917693,
+       "chips_per_turn": 0.651675702316412,
+       "multi_chip_turn_share": 0.20379497289305076,
+       "productive_turn_share": 0.44788072942336127,
+       "interference_rate": 0.06998521439132578,
+       "opponent_hops_per_turn": 0.07799408575653032
+      },
+      {
+       "wins_finished": 0,
+       "wins_forced": 148,
+       "wins_own_error": 0,
+       "turns_per_game": 20.16,
+       "key_steps_per_turn": 17.580109126984127,
+       "hops_per_turn": 0.6743551587301587,
+       "chips_per_turn": 0.6592261904761905,
+       "multi_chip_turn_share": 0.21416170634920634,
+       "productive_turn_share": 0.44506448412698413,
+       "interference_rate": 0.059027777777777776,
+       "opponent_hops_per_turn": 0.06560019841269842
+      }
+     ],
+     "interference_rate": 0.06452410383189122,
+     "hops_per_turn": 0.6715080346106304,
+     "sampled_positions": 772,
+     "garble_opportunity": {
+      "p": 0.02849740932642487,
+      "lo": 0.01889325827423916,
+      "hi": 0.04277087522930073,
+      "n": 772
+     },
+     "zugzwang": {
+      "p": 0,
+      "lo": 0,
+      "hi": 0.004951526187819781,
+      "n": 772
+     },
+     "close_within": 2,
+     "close_finish": {
+      "p": null,
+      "lo": null,
+      "hi": null,
+      "n": 0
+     },
+     "margins": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "p1_first": {
+     "games": 200,
+     "decided": 200,
+     "p1_win": {
+      "p": 0.69,
+      "lo": 0.622826945087378,
+      "hi": 0.75001157266366,
+      "n": 200
+     },
+     "p2_win": {
+      "p": 0.31,
+      "lo": 0.24998842733633997,
+      "hi": 0.377173054912622,
+      "n": 200
+     },
+     "stalled": {
+      "p": 0,
+      "lo": 0,
+      "hi": 0.018846005918320894,
+      "n": 200
+     },
+     "side_share": {
+      "p": 0.69,
+      "lo": 0.622826945087378,
+      "hi": 0.75001157266366,
+      "n": 200
+     },
+     "first_mover_win": {
+      "p": 0.69,
+      "lo": 0.622826945087378,
+      "hi": 0.75001157266366,
+      "n": 200
+     },
+     "reasons": {
+      "finished": 0,
+      "own_wrong_order": 0,
+      "forced_wrong_order": 200,
+      "stalled": 0
+     },
+     "mean_turns": 39.96,
+     "median_turns": 40,
+     "mean_key_steps": 685.905,
+     "players": [
+      {
+       "wins_finished": 0,
+       "wins_forced": 138,
+       "wins_own_error": 0,
+       "turns_per_game": 20.325,
+       "key_steps_per_turn": 15.189667896678968,
+       "hops_per_turn": 0.650430504305043,
+       "chips_per_turn": 0.6467404674046741,
+       "multi_chip_turn_share": 0.20861008610086101,
+       "productive_turn_share": 0.43813038130381304,
+       "interference_rate": 0.07650676506765068,
+       "opponent_hops_per_turn": 0.08487084870848709
+      },
+      {
+       "wins_finished": 0,
+       "wins_forced": 62,
+       "wins_own_error": 0,
+       "turns_per_game": 19.635,
+       "key_steps_per_turn": 19.209320091673032,
+       "hops_per_turn": 0.7445887445887446,
+       "chips_per_turn": 0.716322892793481,
+       "multi_chip_turn_share": 0.24267888973771326,
+       "productive_turn_share": 0.47364400305576776,
+       "interference_rate": 0.05092946269416858,
+       "opponent_hops_per_turn": 0.05755029284441049
+      }
+     ],
+     "interference_rate": 0.06393893893893894,
+     "hops_per_turn": 0.6966966966966966,
+     "sampled_positions": 374,
+     "garble_opportunity": {
+      "p": 0.029411764705882353,
+      "lo": 0.01650077676863154,
+      "hi": 0.051891904185503726,
+      "n": 374
+     },
+     "zugzwang": {
+      "p": 0,
+      "lo": 0,
+      "hi": 0.010167223513768732,
+      "n": 374
+     },
+     "close_within": 2,
+     "close_finish": {
+      "p": null,
+      "lo": null,
+      "hi": null,
+      "n": 0
+     },
+     "margins": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "p2_first": {
+     "games": 200,
+     "decided": 200,
+     "p1_win": {
+      "p": 0.57,
+      "lo": 0.500703604055383,
+      "hi": 0.636657955116052,
+      "n": 200
+     },
+     "p2_win": {
+      "p": 0.43,
+      "lo": 0.36334204488394795,
+      "hi": 0.49929639594461706,
+      "n": 200
+     },
+     "stalled": {
+      "p": 0,
+      "lo": 0,
+      "hi": 0.018846005918320894,
+      "n": 200
+     },
+     "side_share": {
+      "p": 0.57,
+      "lo": 0.500703604055383,
+      "hi": 0.636657955116052,
+      "n": 200
+     },
+     "first_mover_win": {
+      "p": 0.43,
+      "lo": 0.36334204488394795,
+      "hi": 0.49929639594461706,
+      "n": 200
+     },
+     "reasons": {
+      "finished": 0,
+      "own_wrong_order": 0,
+      "forced_wrong_order": 200,
+      "stalled": 0
+     },
+     "mean_turns": 40.94,
+     "median_turns": 40,
+     "mean_key_steps": 671.715,
+     "players": [
+      {
+       "wins_finished": 0,
+       "wins_forced": 114,
+       "wins_own_error": 0,
+       "turns_per_game": 20.255,
+       "key_steps_per_turn": 16.788941002221673,
+       "hops_per_turn": 0.6869908664527277,
+       "chips_per_turn": 0.6566279930881264,
+       "multi_chip_turn_share": 0.1989632189582819,
+       "productive_turn_share": 0.45766477412984446,
+       "interference_rate": 0.06344112564798815,
+       "opponent_hops_per_turn": 0.07109355714638362
+      },
+      {
+       "wins_finished": 0,
+       "wins_forced": 86,
+       "wins_own_error": 0,
+       "turns_per_game": 20.685,
+       "key_steps_per_turn": 16.033599226492626,
+       "hops_per_turn": 0.6076867295141407,
+       "chips_per_turn": 0.605027797921199,
+       "multi_chip_turn_share": 0.18709209572153734,
+       "productive_turn_share": 0.4179357021996616,
+       "interference_rate": 0.06671501087744743,
+       "opponent_hops_per_turn": 0.07324147933284988
+      }
+     ],
+     "interference_rate": 0.06509526135808501,
+     "hops_per_turn": 0.6469223253541768,
+     "sampled_positions": 398,
+     "garble_opportunity": {
+      "p": 0.02763819095477387,
+      "lo": 0.015501325831752632,
+      "hi": 0.04880660047552865,
+      "n": 398
+     },
+     "zugzwang": {
+      "p": 0,
+      "lo": 0,
+      "hi": 0.0095599858252605,
+      "n": 398
+     },
+     "close_within": 2,
+     "close_finish": {
+      "p": null,
+      "lo": null,
+      "hi": null,
+      "n": 0
+     },
+     "margins": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    }
+   }
+  },
+  {
+   "index": 5,
+   "kind": "main",
+   "preset": "diagram_3",
+   "policies": [
+    "sequential",
+    "sequential"
+   ],
+   "order": "5-5-3-3-1/4-4-2-2-1",
+   "games": 400,
+   "firstGame": 2001,
+   "summary": {
+    "all": {
+     "games": 400,
+     "decided": 324,
+     "p1_win": {
+      "p": 0.37,
+      "lo": 0.32413116790213314,
+      "hi": 0.4183421186537838,
+      "n": 400
+     },
+     "p2_win": {
+      "p": 0.44,
+      "lo": 0.3921534019514147,
+      "hi": 0.48898811492054695,
+      "n": 400
+     },
+     "stalled": {
+      "p": 0.19,
+      "lo": 0.15457325560638852,
+      "hi": 0.23132458156541352,
+      "n": 400
+     },
+     "side_share": {
+      "p": 0.4567901234567901,
+      "lo": 0.403372044727574,
+      "hi": 0.5112208562343539,
+      "n": 324
+     },
+     "first_mover_win": {
+      "p": 0.5339506172839507,
+      "lo": 0.4795517218305811,
+      "hi": 0.5875538559850472,
+      "n": 324
+     },
+     "reasons": {
+      "finished": 0,
+      "own_wrong_order": 0,
+      "forced_wrong_order": 324,
+      "stalled": 76
+     },
+     "mean_turns": 162.7875,
+     "median_turns": 80,
+     "mean_key_steps": 3412.665,
+     "players": [
+      {
+       "wins_finished": 0,
+       "wins_forced": 148,
+       "wins_own_error": 0,
+       "turns_per_game": 81.3725,
+       "key_steps_per_turn": 20.981136133214537,
+       "hops_per_turn": 0.27275799563734676,
+       "chips_per_turn": 0.2725429352668285,
+       "multi_chip_turn_share": 0.0006451811115548865,
+       "productive_turn_share": 0.27189775415527356,
+       "interference_rate": 0.06995606623859411,
+       "opponent_hops_per_turn": 0.07155365756244432
+      },
+      {
+       "wins_finished": 0,
+       "wins_forced": 176,
+       "wins_own_error": 0,
+       "turns_per_game": 81.415,
+       "key_steps_per_turn": 20.946723576736474,
+       "hops_per_turn": 0.24897131978136708,
+       "chips_per_turn": 0.24894061290916908,
+       "multi_chip_turn_share": 0.0006141374439599583,
+       "productive_turn_share": 0.2483264754652091,
+       "interference_rate": 0.04458637843149297,
+       "opponent_hops_per_turn": 0.046705152613154825
+      }
+     ],
+     "interference_rate": 0.05726791061967289,
+     "hops_per_turn": 0.2608615526376411,
+     "sampled_positions": 3294,
+     "garble_opportunity": {
+      "p": 0.8366727383120826,
+      "lo": 0.8236576859593452,
+      "hi": 0.8489034218876781,
+      "n": 3294
+     },
+     "zugzwang": {
+      "p": 0,
+      "lo": 0,
+      "hi": 0.0011648831162782349,
+      "n": 3294
+     },
+     "close_within": 2,
+     "close_finish": {
+      "p": null,
+      "lo": null,
+      "hi": null,
+      "n": 0
+     },
+     "margins": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "p1_first": {
+     "games": 200,
+     "decided": 159,
+     "p1_win": {
+      "p": 0.39,
+      "lo": 0.325082297194914,
+      "hi": 0.45906382410711677,
+      "n": 200
+     },
+     "p2_win": {
+      "p": 0.405,
+      "lo": 0.3393765611244294,
+      "hi": 0.4742041800000517,
+      "n": 200
+     },
+     "stalled": {
+      "p": 0.205,
+      "lo": 0.15486094831106376,
+      "hi": 0.26625819518074556,
+      "n": 200
+     },
+     "side_share": {
+      "p": 0.49056603773584906,
+      "lo": 0.4140050950646095,
+      "hi": 0.5675720940565981,
+      "n": 159
+     },
+     "first_mover_win": {
+      "p": 0.49056603773584906,
+      "lo": 0.4140050950646095,
+      "hi": 0.5675720940565981,
+      "n": 159
+     },
+     "reasons": {
+      "finished": 0,
+      "own_wrong_order": 0,
+      "forced_wrong_order": 159,
+      "stalled": 41
+     },
+     "mean_turns": 178.1,
+     "median_turns": 85,
+     "mean_key_steps": 3792.8,
+     "players": [
+      {
+       "wins_finished": 0,
+       "wins_forced": 78,
+       "wins_own_error": 0,
+       "turns_per_game": 89.245,
+       "key_steps_per_turn": 21.267353913384504,
+       "hops_per_turn": 0.25967841335649056,
+       "chips_per_turn": 0.2594543111658916,
+       "multi_chip_turn_share": 0.0008403832147459242,
+       "productive_turn_share": 0.25861392795114574,
+       "interference_rate": 0.06605412067902963,
+       "opponent_hops_per_turn": 0.06751078491792258
+      },
+      {
+       "wins_finished": 0,
+       "wins_forced": 81,
+       "wins_own_error": 0,
+       "turns_per_game": 88.855,
+       "key_steps_per_turn": 21.3245737437398,
+       "hops_per_turn": 0.24016656350233526,
+       "chips_per_turn": 0.24011029204884363,
+       "multi_chip_turn_share": 0.0006189859884080806,
+       "productive_turn_share": 0.23949130606043553,
+       "interference_rate": 0.0396713747116088,
+       "opponent_hops_per_turn": 0.04169714703730797
+      }
+     ],
+     "interference_rate": 0.05289163391353172,
+     "hops_per_turn": 0.2499438517686693,
+     "sampled_positions": 1799,
+     "garble_opportunity": {
+      "p": 0.8371317398554753,
+      "lo": 0.8193534080133623,
+      "hi": 0.8534733117605767,
+      "n": 1799
+     },
+     "zugzwang": {
+      "p": 0,
+      "lo": 2.168404344971009e-19,
+      "hi": 0.00213085830724119,
+      "n": 1799
+     },
+     "close_within": 2,
+     "close_finish": {
+      "p": null,
+      "lo": null,
+      "hi": null,
+      "n": 0
+     },
+     "margins": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "p2_first": {
+     "games": 200,
+     "decided": 165,
+     "p1_win": {
+      "p": 0.35,
+      "lo": 0.28728715939415395,
+      "hi": 0.41836664238134236,
+      "n": 200
+     },
+     "p2_win": {
+      "p": 0.475,
+      "lo": 0.4069150074009861,
+      "hi": 0.54402729289493,
+      "n": 200
+     },
+     "stalled": {
+      "p": 0.175,
+      "lo": 0.12860441174608936,
+      "hi": 0.23364549210081922,
+      "n": 200
+     },
+     "side_share": {
+      "p": 0.42424242424242425,
+      "lo": 0.3513969481824643,
+      "hi": 0.5005352770511273,
+      "n": 165
+     },
+     "first_mover_win": {
+      "p": 0.5757575757575758,
+      "lo": 0.4994647229488726,
+      "hi": 0.6486030518175356,
+      "n": 165
+     },
+     "reasons": {
+      "finished": 0,
+      "own_wrong_order": 0,
+      "forced_wrong_order": 165,
+      "stalled": 35
+     },
+     "mean_turns": 147.475,
+     "median_turns": 76,
+     "mean_key_steps": 3032.53,
+     "players": [
+      {
+       "wins_finished": 0,
+       "wins_forced": 70,
+       "wins_own_error": 0,
+       "turns_per_game": 73.5,
+       "key_steps_per_turn": 20.633605442176872,
+       "hops_per_turn": 0.2886394557823129,
+       "chips_per_turn": 0.28843537414965986,
+       "multi_chip_turn_share": 0.00040816326530612246,
+       "productive_turn_share": 0.28802721088435373,
+       "interference_rate": 0.0746938775510204,
+       "opponent_hops_per_turn": 0.07646258503401361
+      },
+      {
+       "wins_finished": 0,
+       "wins_forced": 95,
+       "wins_own_error": 0,
+       "turns_per_game": 73.975,
+       "key_steps_per_turn": 20.492869212571815,
+       "hops_per_turn": 0.2595471443055086,
+       "chips_per_turn": 0.2595471443055086,
+       "multi_chip_turn_share": 0.0006083136194660358,
+       "productive_turn_share": 0.25893883068604256,
+       "interference_rate": 0.050490030415680974,
+       "opponent_hops_per_turn": 0.052720513687056436
+      }
+     ],
+     "interference_rate": 0.06255297508052213,
+     "hops_per_turn": 0.2740464485506018,
+     "sampled_positions": 1495,
+     "garble_opportunity": {
+      "p": 0.8361204013377926,
+      "lo": 0.816498882151271,
+      "hi": 0.8540189364094094,
+      "n": 1495
+     },
+     "zugzwang": {
+      "p": 0,
+      "lo": 0,
+      "hi": 0.002563046021674338,
+      "n": 1495
+     },
+     "close_within": 2,
+     "close_finish": {
+      "p": null,
+      "lo": null,
+      "hi": null,
+      "n": 0
+     },
+     "margins": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    }
+   }
+  },
+  {
+   "index": 6,
+   "kind": "main",
+   "preset": "diagram_3",
+   "policies": [
+    "pipeline",
+    "pipeline"
+   ],
+   "order": "5-5-3-3-1/4-4-2-2-1",
+   "games": 400,
+   "firstGame": 2401,
+   "summary": {
+    "all": {
+     "games": 400,
+     "decided": 394,
+     "p1_win": {
+      "p": 0.52,
+      "lo": 0.4710820210989227,
+      "hi": 0.5685374732770901,
+      "n": 400
+     },
+     "p2_win": {
+      "p": 0.465,
+      "lo": 0.4166850440507483,
+      "hi": 0.5139808407912294,
+      "n": 400
+     },
+     "stalled": {
+      "p": 0.015,
+      "lo": 0.006892197870136998,
+      "hi": 0.03233506351155325,
+      "n": 400
+     },
+     "side_share": {
+      "p": 0.5279187817258884,
+      "lo": 0.4785923685147739,
+      "hi": 0.5767060215982762,
+      "n": 394
+     },
+     "first_mover_win": {
+      "p": 0.565989847715736,
+      "lo": 0.5166455277395264,
+      "hi": 0.6140597579822281,
+      "n": 394
+     },
+     "reasons": {
+      "finished": 0,
+      "own_wrong_order": 0,
+      "forced_wrong_order": 394,
+      "stalled": 6
+     },
+     "mean_turns": 106.0525,
+     "median_turns": 86,
+     "mean_key_steps": 1535.56,
+     "players": [
+      {
+       "wins_finished": 0,
+       "wins_forced": 208,
+       "wins_own_error": 0,
+       "turns_per_game": 53.04,
+       "key_steps_per_turn": 14.165771116138764,
+       "hops_per_turn": 0.4983503016591252,
+       "chips_per_turn": 0.4921285822021116,
+       "multi_chip_turn_share": 0.15262066365007543,
+       "productive_turn_share": 0.3395079185520362,
+       "interference_rate": 0.07880844645550528,
+       "opponent_hops_per_turn": 0.08191930618401207
+      },
+      {
+       "wins_finished": 0,
+       "wins_forced": 186,
+       "wins_own_error": 0,
+       "turns_per_game": 53.0125,
+       "key_steps_per_turn": 14.792879037962745,
+       "hops_per_turn": 0.49115774581466637,
+       "chips_per_turn": 0.4851685923131337,
+       "multi_chip_turn_share": 0.15284131101155388,
+       "productive_turn_share": 0.3323272813015798,
+       "interference_rate": 0.08502711624616836,
+       "opponent_hops_per_turn": 0.08780947889648667
+      }
+     ],
+     "interference_rate": 0.08191697508309563,
+     "hops_per_turn": 0.4947549562716579,
+     "sampled_positions": 2071,
+     "garble_opportunity": {
+      "p": 0.4534041525832931,
+      "lo": 0.43206926322918104,
+      "hi": 0.47491158774276787,
+      "n": 2071
+     },
+     "zugzwang": {
+      "p": 0,
+      "lo": 0,
+      "hi": 0.0018515148337106791,
+      "n": 2071
+     },
+     "close_within": 2,
+     "close_finish": {
+      "p": null,
+      "lo": null,
+      "hi": null,
+      "n": 0
+     },
+     "margins": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "p1_first": {
+     "games": 200,
+     "decided": 197,
+     "p1_win": {
+      "p": 0.585,
+      "lo": 0.5157378707263818,
+      "hi": 0.6510583082675037,
+      "n": 200
+     },
+     "p2_win": {
+      "p": 0.4,
+      "lo": 0.3346046396837895,
+      "hi": 0.46916456149987484,
+      "n": 200
+     },
+     "stalled": {
+      "p": 0.015,
+      "lo": 0.005114145184492387,
+      "hi": 0.043166480556278884,
+      "n": 200
+     },
+     "side_share": {
+      "p": 0.5939086294416244,
+      "lo": 0.5241681341592126,
+      "hi": 0.6600566479576397,
+      "n": 197
+     },
+     "first_mover_win": {
+      "p": 0.5939086294416244,
+      "lo": 0.5241681341592126,
+      "hi": 0.6600566479576397,
+      "n": 197
+     },
+     "reasons": {
+      "finished": 0,
+      "own_wrong_order": 0,
+      "forced_wrong_order": 197,
+      "stalled": 3
+     },
+     "mean_turns": 102.795,
+     "median_turns": 83,
+     "mean_key_steps": 1505.145,
+     "players": [
+      {
+       "wins_finished": 0,
+       "wins_forced": 117,
+       "wins_own_error": 0,
+       "turns_per_game": 51.69,
+       "key_steps_per_turn": 14.112787773263687,
+       "hops_per_turn": 0.5059972915457536,
+       "chips_per_turn": 0.5049332559489262,
+       "multi_chip_turn_share": 0.1591216869800735,
+       "productive_turn_share": 0.3458115689688528,
+       "interference_rate": 0.0820274714644999,
+       "opponent_hops_per_turn": 0.08541303927258657
+      },
+      {
+       "wins_finished": 0,
+       "wins_forced": 80,
+       "wins_own_error": 0,
+       "turns_per_game": 51.105,
+       "key_steps_per_turn": 15.177673417473828,
+       "hops_per_turn": 0.5111045885921143,
+       "chips_per_turn": 0.4998532433225712,
+       "multi_chip_turn_share": 0.1604539673221798,
+       "productive_turn_share": 0.3393992760003913,
+       "interference_rate": 0.08169455043537814,
+       "opponent_hops_per_turn": 0.0850210351237648
+      }
+     ],
+     "interference_rate": 0.08186195826645265,
+     "hops_per_turn": 0.5085364074128119,
+     "sampled_positions": 971,
+     "garble_opportunity": {
+      "p": 0.446961894953656,
+      "lo": 0.4159596258904936,
+      "hi": 0.4783821830762145,
+      "n": 971
+     },
+     "zugzwang": {
+      "p": 0,
+      "lo": 4.336808689942018e-19,
+      "hi": 0.00394074278323781,
+      "n": 971
+     },
+     "close_within": 2,
+     "close_finish": {
+      "p": null,
+      "lo": null,
+      "hi": null,
+      "n": 0
+     },
+     "margins": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "p2_first": {
+     "games": 200,
+     "decided": 197,
+     "p1_win": {
+      "p": 0.455,
+      "lo": 0.38748099090226035,
+      "hi": 0.5242151496303886,
+      "n": 200
+     },
+     "p2_win": {
+      "p": 0.53,
+      "lo": 0.46091557335361155,
+      "hi": 0.5979536662912893,
+      "n": 200
+     },
+     "stalled": {
+      "p": 0.015,
+      "lo": 0.005114145184492387,
+      "hi": 0.043166480556278884,
+      "n": 200
+     },
+     "side_share": {
+      "p": 0.4619289340101523,
+      "lo": 0.3937029176489704,
+      "hi": 0.5316113598712247,
+      "n": 197
+     },
+     "first_mover_win": {
+      "p": 0.5380710659898477,
+      "lo": 0.4683886401287754,
+      "hi": 0.6062970823510295,
+      "n": 197
+     },
+     "reasons": {
+      "finished": 0,
+      "own_wrong_order": 0,
+      "forced_wrong_order": 197,
+      "stalled": 3
+     },
+     "mean_turns": 109.31,
+     "median_turns": 87,
+     "mean_key_steps": 1565.975,
+     "players": [
+      {
+       "wins_finished": 0,
+       "wins_forced": 91,
+       "wins_own_error": 0,
+       "turns_per_game": 54.39,
+       "key_steps_per_turn": 14.216124287552859,
+       "hops_per_turn": 0.49108291965434825,
+       "chips_per_turn": 0.4799595513881228,
+       "multi_chip_turn_share": 0.146442360728075,
+       "productive_turn_share": 0.3335171906600478,
+       "interference_rate": 0.07574921860636147,
+       "opponent_hops_per_turn": 0.07859900717043575
+      },
+      {
+       "wins_finished": 0,
+       "wins_forced": 106,
+       "wins_own_error": 0,
+       "turns_per_game": 54.92,
+       "key_steps_per_turn": 14.434814275309542,
+       "hops_per_turn": 0.47259650400582665,
+       "chips_per_turn": 0.47150400582665697,
+       "multi_chip_turn_share": 0.14575746540422432,
+       "productive_turn_share": 0.3257465404224326,
+       "interference_rate": 0.08812818645302258,
+       "opponent_hops_per_turn": 0.09040422432629279
+      }
+     ],
+     "interference_rate": 0.08196871283505626,
+     "hops_per_turn": 0.4817948952520355,
+     "sampled_positions": 1100,
+     "garble_opportunity": {
+      "p": 0.4590909090909091,
+      "lo": 0.4298351806412144,
+      "hi": 0.48863138195254896,
+      "n": 1100
+     },
+     "zugzwang": {
+      "p": 0,
+      "lo": 0,
+      "hi": 0.0034802094793310915,
+      "n": 1100
+     },
+     "close_within": 2,
+     "close_finish": {
+      "p": null,
+      "lo": null,
+      "hi": null,
+      "n": 0
+     },
+     "margins": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    }
+   }
+  },
+  {
+   "index": 7,
+   "kind": "main",
+   "preset": "diagram_3",
+   "policies": [
+    "pipeline",
+    "sequential"
+   ],
+   "order": "5-5-3-3-1/4-4-2-2-1",
+   "games": 400,
+   "firstGame": 2801,
+   "summary": {
+    "all": {
+     "games": 400,
+     "decided": 370,
+     "p1_win": {
+      "p": 0.855,
+      "lo": 0.8171160037000451,
+      "hi": 0.8861300214741816,
+      "n": 400
+     },
+     "p2_win": {
+      "p": 0.07,
+      "lo": 0.048871304519740505,
+      "hi": 0.0993095663959849,
+      "n": 400
+     },
+     "stalled": {
+      "p": 0.075,
+      "lo": 0.053037406335715714,
+      "hi": 0.10504833817401285,
+      "n": 400
+     },
+     "side_share": {
+      "p": 0.9243243243243243,
+      "lo": 0.8928013418061849,
+      "hi": 0.9471265848879016,
+      "n": 370
+     },
+     "first_mover_win": {
+      "p": 0.5162162162162162,
+      "lo": 0.46539064004213204,
+      "hi": 0.5667085163920368,
+      "n": 370
+     },
+     "reasons": {
+      "finished": 0,
+      "own_wrong_order": 0,
+      "forced_wrong_order": 370,
+      "stalled": 30
+     },
+     "mean_turns": 115.6325,
+     "median_turns": 73,
+     "mean_key_steps": 1841.77,
+     "players": [
+      {
+       "wins_finished": 0,
+       "wins_forced": 342,
+       "wins_own_error": 0,
+       "turns_per_game": 58.0125,
+       "key_steps_per_turn": 13.490583925878044,
+       "hops_per_turn": 0.41818573583279467,
+       "chips_per_turn": 0.4159879336349925,
+       "multi_chip_turn_share": 0.1345830639948287,
+       "productive_turn_share": 0.28140486964016376,
+       "interference_rate": 0.10036630036630037,
+       "opponent_hops_per_turn": 0.10191769015298427
+      },
+      {
+       "wins_finished": 0,
+       "wins_forced": 28,
+       "wins_own_error": 0,
+       "turns_per_game": 57.62,
+       "key_steps_per_turn": 18.381594932315167,
+       "hops_per_turn": 0.31586254772648387,
+       "chips_per_turn": 0.31581916001388405,
+       "multi_chip_turn_share": 0.002820201318986463,
+       "productive_turn_share": 0.3129989586948976,
+       "interference_rate": 0.08681881291218327,
+       "opponent_hops_per_turn": 0.09020305449496703
+      }
+     ],
+     "interference_rate": 0.09361554926166951,
+     "hops_per_turn": 0.36719780338572633,
+     "sampled_positions": 2296,
+     "garble_opportunity": {
+      "p": 0.6389372822299652,
+      "lo": 0.6190735053420715,
+      "hi": 0.6583369041400424,
+      "n": 2296
+     },
+     "zugzwang": {
+      "p": 0,
+      "lo": 0,
+      "hi": 0.0016703759076277253,
+      "n": 2296
+     },
+     "close_within": 2,
+     "close_finish": {
+      "p": null,
+      "lo": null,
+      "hi": null,
+      "n": 0
+     },
+     "margins": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "p1_first": {
+     "games": 200,
+     "decided": 185,
+     "p1_win": {
+      "p": 0.87,
+      "lo": 0.8163353692726989,
+      "hi": 0.9097185863477437,
+      "n": 200
+     },
+     "p2_win": {
+      "p": 0.055,
+      "lo": 0.030985020801370097,
+      "hi": 0.0957879244659355,
+      "n": 200
+     },
+     "stalled": {
+      "p": 0.075,
+      "lo": 0.045974507057252416,
+      "hi": 0.12004459797332034,
+      "n": 200
+     },
+     "side_share": {
+      "p": 0.9405405405405406,
+      "lo": 0.8966791087113686,
+      "hi": 0.9664781617205702,
+      "n": 185
+     },
+     "first_mover_win": {
+      "p": 0.9405405405405406,
+      "lo": 0.8966791087113686,
+      "hi": 0.9664781617205702,
+      "n": 185
+     },
+     "reasons": {
+      "finished": 0,
+      "own_wrong_order": 0,
+      "forced_wrong_order": 185,
+      "stalled": 15
+     },
+     "mean_turns": 111.66,
+     "median_turns": 73,
+     "mean_key_steps": 1772,
+     "players": [
+      {
+       "wins_finished": 0,
+       "wins_forced": 174,
+       "wins_own_error": 0,
+       "turns_per_game": 56.265,
+       "key_steps_per_turn": 13.884297520661157,
+       "hops_per_turn": 0.43854972007464676,
+       "chips_per_turn": 0.43641695547853904,
+       "multi_chip_turn_share": 0.13951835066204568,
+       "productive_turn_share": 0.2968986048164934,
+       "interference_rate": 0.10557184750733138,
+       "opponent_hops_per_turn": 0.10734915133742114
+      },
+      {
+       "wins_finished": 0,
+       "wins_forced": 11,
+       "wins_own_error": 0,
+       "turns_per_game": 55.395,
+       "key_steps_per_turn": 17.88609080241899,
+       "hops_per_turn": 0.3253903781929777,
+       "chips_per_turn": 0.3253903781929777,
+       "multi_chip_turn_share": 0.0034299124469717485,
+       "productive_turn_share": 0.32196046574600595,
+       "interference_rate": 0.08204711616571893,
+       "opponent_hops_per_turn": 0.08529650690495533
+      }
+     ],
+     "interference_rate": 0.09390112842557764,
+     "hops_per_turn": 0.38241089020240016,
+     "sampled_positions": 1091,
+     "garble_opportunity": {
+      "p": 0.6104491292392301,
+      "lo": 0.581172993820797,
+      "hi": 0.6389501728546381,
+      "n": 1091
+     },
+     "zugzwang": {
+      "p": 0,
+      "lo": 0,
+      "hi": 0.0035088180792545694,
+      "n": 1091
+     },
+     "close_within": 2,
+     "close_finish": {
+      "p": null,
+      "lo": null,
+      "hi": null,
+      "n": 0
+     },
+     "margins": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "p2_first": {
+     "games": 200,
+     "decided": 185,
+     "p1_win": {
+      "p": 0.84,
+      "lo": 0.7828581380609876,
+      "hi": 0.8843265779145542,
+      "n": 200
+     },
+     "p2_win": {
+      "p": 0.085,
+      "lo": 0.05374529946985246,
+      "hi": 0.13189688544235392,
+      "n": 200
+     },
+     "stalled": {
+      "p": 0.075,
+      "lo": 0.045974507057252416,
+      "hi": 0.12004459797332034,
+      "n": 200
+     },
+     "side_share": {
+      "p": 0.9081081081081082,
+      "lo": 0.857776207175809,
+      "hi": 0.9418357427335331,
+      "n": 185
+     },
+     "first_mover_win": {
+      "p": 0.0918918918918919,
+      "lo": 0.05816425726646693,
+      "hi": 0.14222379282419106,
+      "n": 185
+     },
+     "reasons": {
+      "finished": 0,
+      "own_wrong_order": 0,
+      "forced_wrong_order": 185,
+      "stalled": 15
+     },
+     "mean_turns": 119.605,
+     "median_turns": 72,
+     "mean_key_steps": 1911.54,
+     "players": [
+      {
+       "wins_finished": 0,
+       "wins_forced": 168,
+       "wins_own_error": 0,
+       "turns_per_game": 59.76,
+       "key_steps_per_turn": 13.11989625167336,
+       "hops_per_turn": 0.39901271753681394,
+       "chips_per_turn": 0.3967536813922356,
+       "multi_chip_turn_share": 0.1299364123159304,
+       "productive_turn_share": 0.2668172690763052,
+       "interference_rate": 0.09546519410977242,
+       "opponent_hops_per_turn": 0.09680388219544846
+      },
+      {
+       "wins_finished": 0,
+       "wins_forced": 17,
+       "wins_own_error": 0,
+       "turns_per_game": 59.845,
+       "key_steps_per_turn": 18.840253989472806,
+       "hops_per_turn": 0.30704319492021054,
+       "chips_per_turn": 0.3069596457515248,
+       "multi_chip_turn_share": 0.0022558275545158327,
+       "productive_turn_share": 0.3047038181970089,
+       "interference_rate": 0.09123569220486256,
+       "opponent_hops_per_turn": 0.09474475728966497
+      }
+     ],
+     "interference_rate": 0.09334894026169474,
+     "hops_per_turn": 0.3529952761172192,
+     "sampled_positions": 1205,
+     "garble_opportunity": {
+      "p": 0.6647302904564315,
+      "lo": 0.6375887999956733,
+      "hi": 0.6908247820650366,
+      "n": 1205
+     },
+     "zugzwang": {
+      "p": 0,
+      "lo": 2.168404344971009e-19,
+      "hi": 0.003177918430338598,
+      "n": 1205
+     },
+     "close_within": 2,
+     "close_finish": {
+      "p": null,
+      "lo": null,
+      "hi": null,
+      "n": 0
+     },
+     "margins": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    }
+   }
+  },
+  {
+   "index": 8,
+   "kind": "main",
+   "preset": "diagram_3",
+   "policies": [
+    "sequential",
+    "pipeline"
+   ],
+   "order": "5-5-3-3-1/4-4-2-2-1",
+   "games": 400,
+   "firstGame": 3201,
+   "summary": {
+    "all": {
+     "games": 400,
+     "decided": 372,
+     "p1_win": {
+      "p": 0.0925,
+      "lo": 0.06785354688500786,
+      "hi": 0.12489925520373191,
+      "n": 400
+     },
+     "p2_win": {
+      "p": 0.8375,
+      "lo": 0.7981658302462488,
+      "hi": 0.8704131373489669,
+      "n": 400
+     },
+     "stalled": {
+      "p": 0.07,
+      "lo": 0.048871304519740505,
+      "hi": 0.0993095663959849,
+      "n": 400
+     },
+     "side_share": {
+      "p": 0.09946236559139784,
+      "lo": 0.07302311029371378,
+      "hi": 0.13408967338962516,
+      "n": 372
+     },
+     "first_mover_win": {
+      "p": 0.5268817204301075,
+      "lo": 0.476129026594702,
+      "hi": 0.5770848805406443,
+      "n": 372
+     },
+     "reasons": {
+      "finished": 0,
+      "own_wrong_order": 0,
+      "forced_wrong_order": 372,
+      "stalled": 28
+     },
+     "mean_turns": 125.13,
+     "median_turns": 86,
+     "mean_key_steps": 1911,
+     "players": [
+      {
+       "wins_finished": 0,
+       "wins_forced": 37,
+       "wins_own_error": 0,
+       "turns_per_game": 62.375,
+       "key_steps_per_turn": 17.61695390781563,
+       "hops_per_turn": 0.3228056112224449,
+       "chips_per_turn": 0.3228056112224449,
+       "multi_chip_turn_share": 0.0008016032064128256,
+       "productive_turn_share": 0.3220040080160321,
+       "interference_rate": 0.07278557114228457,
+       "opponent_hops_per_turn": 0.0767935871743487
+      },
+      {
+       "wins_finished": 0,
+       "wins_forced": 335,
+       "wins_own_error": 0,
+       "turns_per_game": 62.755,
+       "key_steps_per_turn": 12.941478766632141,
+       "hops_per_turn": 0.3905266512628476,
+       "chips_per_turn": 0.38522826866385146,
+       "multi_chip_turn_share": 0.12110588797705363,
+       "productive_turn_share": 0.2641223806867979,
+       "interference_rate": 0.0938969006453669,
+       "opponent_hops_per_turn": 0.09549039917138076
+      }
+     ],
+     "interference_rate": 0.08337329177655238,
+     "hops_per_turn": 0.35676896028130745,
+     "sampled_positions": 2490,
+     "garble_opportunity": {
+      "p": 0.6566265060240963,
+      "lo": 0.6377471768142687,
+      "hi": 0.6750232894414868,
+      "n": 2490
+     },
+     "zugzwang": {
+      "p": 0,
+      "lo": 0,
+      "hi": 0.0015404346450873221,
+      "n": 2490
+     },
+     "close_within": 2,
+     "close_finish": {
+      "p": null,
+      "lo": null,
+      "hi": null,
+      "n": 0
+     },
+     "margins": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "p1_first": {
+     "games": 200,
+     "decided": 183,
+     "p1_win": {
+      "p": 0.11,
+      "lo": 0.07377190160716048,
+      "hi": 0.16092798300912986,
+      "n": 200
+     },
+     "p2_win": {
+      "p": 0.805,
+      "lo": 0.744558352034882,
+      "hi": 0.8539455843549424,
+      "n": 200
+     },
+     "stalled": {
+      "p": 0.085,
+      "lo": 0.05374529946985246,
+      "hi": 0.13189688544235392,
+      "n": 200
+     },
+     "side_share": {
+      "p": 0.12021857923497267,
+      "lo": 0.08074501197882482,
+      "hi": 0.17530931425259255,
+      "n": 183
+     },
+     "first_mover_win": {
+      "p": 0.12021857923497267,
+      "lo": 0.08074501197882482,
+      "hi": 0.17530931425259255,
+      "n": 183
+     },
+     "reasons": {
+      "finished": 0,
+      "own_wrong_order": 0,
+      "forced_wrong_order": 183,
+      "stalled": 17
+     },
+     "mean_turns": 131.63,
+     "median_turns": 86,
+     "mean_key_steps": 2019.335,
+     "players": [
+      {
+       "wins_finished": 0,
+       "wins_forced": 22,
+       "wins_own_error": 0,
+       "turns_per_game": 65.87,
+       "key_steps_per_turn": 18.200470623956278,
+       "hops_per_turn": 0.3093972977076059,
+       "chips_per_turn": 0.3093972977076059,
+       "multi_chip_turn_share": 0.0006072567177774404,
+       "productive_turn_share": 0.30879004098982843,
+       "interference_rate": 0.07188401396690451,
+       "opponent_hops_per_turn": 0.0765143464399575
+      },
+      {
+       "wins_finished": 0,
+       "wins_forced": 161,
+       "wins_own_error": 0,
+       "turns_per_game": 65.76,
+       "key_steps_per_turn": 12.476733576642335,
+       "hops_per_turn": 0.3686891727493917,
+       "chips_per_turn": 0.35941301703163014,
+       "multi_chip_turn_share": 0.11405109489051095,
+       "productive_turn_share": 0.2453619221411192,
+       "interference_rate": 0.08690693430656934,
+       "opponent_hops_per_turn": 0.08835158150851581
+      }
+     ],
+     "interference_rate": 0.07938919699156727,
+     "hops_per_turn": 0.33901846083719517,
+     "sampled_positions": 1291,
+     "garble_opportunity": {
+      "p": 0.691711851278079,
+      "lo": 0.6659837000022786,
+      "hi": 0.716302442179128,
+      "n": 1291
+     },
+     "zugzwang": {
+      "p": 0,
+      "lo": 0,
+      "hi": 0.0029668493814224072,
+      "n": 1291
+     },
+     "close_within": 2,
+     "close_finish": {
+      "p": null,
+      "lo": null,
+      "hi": null,
+      "n": 0
+     },
+     "margins": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "p2_first": {
+     "games": 200,
+     "decided": 189,
+     "p1_win": {
+      "p": 0.075,
+      "lo": 0.045974507057252416,
+      "hi": 0.12004459797332034,
+      "n": 200
+     },
+     "p2_win": {
+      "p": 0.87,
+      "lo": 0.8163353692726989,
+      "hi": 0.9097185863477437,
+      "n": 200
+     },
+     "stalled": {
+      "p": 0.055,
+      "lo": 0.030985020801370097,
+      "hi": 0.0957879244659355,
+      "n": 200
+     },
+     "side_share": {
+      "p": 0.07936507936507936,
+      "lo": 0.04868345273517812,
+      "hi": 0.12680565334981597,
+      "n": 189
+     },
+     "first_mover_win": {
+      "p": 0.9206349206349206,
+      "lo": 0.873194346650184,
+      "hi": 0.9513165472648218,
+      "n": 189
+     },
+     "reasons": {
+      "finished": 0,
+      "own_wrong_order": 0,
+      "forced_wrong_order": 189,
+      "stalled": 11
+     },
+     "mean_turns": 118.63,
+     "median_turns": 85,
+     "mean_key_steps": 1802.665,
+     "players": [
+      {
+       "wins_finished": 0,
+       "wins_forced": 15,
+       "wins_own_error": 0,
+       "turns_per_game": 58.88,
+       "key_steps_per_turn": 16.964164402173914,
+       "hops_per_turn": 0.33780570652173914,
+       "chips_per_turn": 0.33780570652173914,
+       "multi_chip_turn_share": 0.0010190217391304348,
+       "productive_turn_share": 0.3367866847826087,
+       "interference_rate": 0.07379415760869565,
+       "opponent_hops_per_turn": 0.07710597826086957
+      },
+      {
+       "wins_finished": 0,
+       "wins_forced": 174,
+       "wins_own_error": 0,
+       "turns_per_game": 59.75,
+       "key_steps_per_turn": 13.452970711297072,
+       "hops_per_turn": 0.41456066945606695,
+       "chips_per_turn": 0.4136401673640167,
+       "multi_chip_turn_share": 0.12887029288702928,
+       "productive_turn_share": 0.28476987447698743,
+       "interference_rate": 0.10158995815899581,
+       "opponent_hops_per_turn": 0.10334728033472804
+      }
+     ],
+     "interference_rate": 0.08779398128635252,
+     "hops_per_turn": 0.37646463794992835,
+     "sampled_positions": 1199,
+     "garble_opportunity": {
+      "p": 0.6188490408673895,
+      "lo": 0.5910199763422059,
+      "hi": 0.6459189522748288,
+      "n": 1199
+     },
+     "zugzwang": {
+      "p": 0,
+      "lo": 0,
+      "hi": 0.003193770484825267,
+      "n": 1199
+     },
+     "close_within": 2,
+     "close_finish": {
+      "p": null,
+      "lo": null,
+      "hi": null,
+      "n": 0
+     },
+     "margins": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    }
+   }
+  },
+  {
+   "index": 9,
+   "kind": "main",
+   "preset": "diagram_3",
+   "policies": [
+    "hunter",
+    "hunter"
+   ],
+   "order": "5-5-3-3-1/4-4-2-2-1",
+   "games": 400,
+   "firstGame": 3601,
+   "summary": {
+    "all": {
+     "games": 400,
+     "decided": 400,
+     "p1_win": {
+      "p": 0.63,
+      "lo": 0.5816578813462162,
+      "hi": 0.6758688320978669,
+      "n": 400
+     },
+     "p2_win": {
+      "p": 0.37,
+      "lo": 0.32413116790213314,
+      "hi": 0.4183421186537838,
+      "n": 400
+     },
+     "stalled": {
+      "p": 0,
+      "lo": 0,
+      "hi": 0.009512640599680667,
+      "n": 400
+     },
+     "side_share": {
+      "p": 0.63,
+      "lo": 0.5816578813462162,
+      "hi": 0.6758688320978669,
+      "n": 400
+     },
+     "first_mover_win": {
+      "p": 0.56,
+      "lo": 0.511011885079453,
+      "hi": 0.6078465980485853,
+      "n": 400
+     },
+     "reasons": {
+      "finished": 0,
+      "own_wrong_order": 0,
+      "forced_wrong_order": 400,
+      "stalled": 0
+     },
+     "mean_turns": 40.45,
+     "median_turns": 40,
+     "mean_key_steps": 678.81,
+     "players": [
+      {
+       "wins_finished": 0,
+       "wins_forced": 252,
+       "wins_own_error": 0,
+       "turns_per_game": 20.29,
+       "key_steps_per_turn": 15.987925086249383,
+       "hops_per_turn": 0.6686791522917693,
+       "chips_per_turn": 0.651675702316412,
+       "multi_chip_turn_share": 0.20379497289305076,
+       "productive_turn_share": 0.44788072942336127,
+       "interference_rate": 0.06998521439132578,
+       "opponent_hops_per_turn": 0.07799408575653032
+      },
+      {
+       "wins_finished": 0,
+       "wins_forced": 148,
+       "wins_own_error": 0,
+       "turns_per_game": 20.16,
+       "key_steps_per_turn": 17.580109126984127,
+       "hops_per_turn": 0.6743551587301587,
+       "chips_per_turn": 0.6592261904761905,
+       "multi_chip_turn_share": 0.21416170634920634,
+       "productive_turn_share": 0.44506448412698413,
+       "interference_rate": 0.059027777777777776,
+       "opponent_hops_per_turn": 0.06560019841269842
+      }
+     ],
+     "interference_rate": 0.06452410383189122,
+     "hops_per_turn": 0.6715080346106304,
+     "sampled_positions": 772,
+     "garble_opportunity": {
+      "p": 0.02849740932642487,
+      "lo": 0.01889325827423916,
+      "hi": 0.04277087522930073,
+      "n": 772
+     },
+     "zugzwang": {
+      "p": 0,
+      "lo": 0,
+      "hi": 0.004951526187819781,
+      "n": 772
+     },
+     "close_within": 2,
+     "close_finish": {
+      "p": null,
+      "lo": null,
+      "hi": null,
+      "n": 0
+     },
+     "margins": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "p1_first": {
+     "games": 200,
+     "decided": 200,
+     "p1_win": {
+      "p": 0.69,
+      "lo": 0.622826945087378,
+      "hi": 0.75001157266366,
+      "n": 200
+     },
+     "p2_win": {
+      "p": 0.31,
+      "lo": 0.24998842733633997,
+      "hi": 0.377173054912622,
+      "n": 200
+     },
+     "stalled": {
+      "p": 0,
+      "lo": 0,
+      "hi": 0.018846005918320894,
+      "n": 200
+     },
+     "side_share": {
+      "p": 0.69,
+      "lo": 0.622826945087378,
+      "hi": 0.75001157266366,
+      "n": 200
+     },
+     "first_mover_win": {
+      "p": 0.69,
+      "lo": 0.622826945087378,
+      "hi": 0.75001157266366,
+      "n": 200
+     },
+     "reasons": {
+      "finished": 0,
+      "own_wrong_order": 0,
+      "forced_wrong_order": 200,
+      "stalled": 0
+     },
+     "mean_turns": 39.96,
+     "median_turns": 40,
+     "mean_key_steps": 685.905,
+     "players": [
+      {
+       "wins_finished": 0,
+       "wins_forced": 138,
+       "wins_own_error": 0,
+       "turns_per_game": 20.325,
+       "key_steps_per_turn": 15.189667896678968,
+       "hops_per_turn": 0.650430504305043,
+       "chips_per_turn": 0.6467404674046741,
+       "multi_chip_turn_share": 0.20861008610086101,
+       "productive_turn_share": 0.43813038130381304,
+       "interference_rate": 0.07650676506765068,
+       "opponent_hops_per_turn": 0.08487084870848709
+      },
+      {
+       "wins_finished": 0,
+       "wins_forced": 62,
+       "wins_own_error": 0,
+       "turns_per_game": 19.635,
+       "key_steps_per_turn": 19.209320091673032,
+       "hops_per_turn": 0.7445887445887446,
+       "chips_per_turn": 0.716322892793481,
+       "multi_chip_turn_share": 0.24267888973771326,
+       "productive_turn_share": 0.47364400305576776,
+       "interference_rate": 0.05092946269416858,
+       "opponent_hops_per_turn": 0.05755029284441049
+      }
+     ],
+     "interference_rate": 0.06393893893893894,
+     "hops_per_turn": 0.6966966966966966,
+     "sampled_positions": 374,
+     "garble_opportunity": {
+      "p": 0.029411764705882353,
+      "lo": 0.01650077676863154,
+      "hi": 0.051891904185503726,
+      "n": 374
+     },
+     "zugzwang": {
+      "p": 0,
+      "lo": 0,
+      "hi": 0.010167223513768732,
+      "n": 374
+     },
+     "close_within": 2,
+     "close_finish": {
+      "p": null,
+      "lo": null,
+      "hi": null,
+      "n": 0
+     },
+     "margins": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "p2_first": {
+     "games": 200,
+     "decided": 200,
+     "p1_win": {
+      "p": 0.57,
+      "lo": 0.500703604055383,
+      "hi": 0.636657955116052,
+      "n": 200
+     },
+     "p2_win": {
+      "p": 0.43,
+      "lo": 0.36334204488394795,
+      "hi": 0.49929639594461706,
+      "n": 200
+     },
+     "stalled": {
+      "p": 0,
+      "lo": 0,
+      "hi": 0.018846005918320894,
+      "n": 200
+     },
+     "side_share": {
+      "p": 0.57,
+      "lo": 0.500703604055383,
+      "hi": 0.636657955116052,
+      "n": 200
+     },
+     "first_mover_win": {
+      "p": 0.43,
+      "lo": 0.36334204488394795,
+      "hi": 0.49929639594461706,
+      "n": 200
+     },
+     "reasons": {
+      "finished": 0,
+      "own_wrong_order": 0,
+      "forced_wrong_order": 200,
+      "stalled": 0
+     },
+     "mean_turns": 40.94,
+     "median_turns": 40,
+     "mean_key_steps": 671.715,
+     "players": [
+      {
+       "wins_finished": 0,
+       "wins_forced": 114,
+       "wins_own_error": 0,
+       "turns_per_game": 20.255,
+       "key_steps_per_turn": 16.788941002221673,
+       "hops_per_turn": 0.6869908664527277,
+       "chips_per_turn": 0.6566279930881264,
+       "multi_chip_turn_share": 0.1989632189582819,
+       "productive_turn_share": 0.45766477412984446,
+       "interference_rate": 0.06344112564798815,
+       "opponent_hops_per_turn": 0.07109355714638362
+      },
+      {
+       "wins_finished": 0,
+       "wins_forced": 86,
+       "wins_own_error": 0,
+       "turns_per_game": 20.685,
+       "key_steps_per_turn": 16.033599226492626,
+       "hops_per_turn": 0.6076867295141407,
+       "chips_per_turn": 0.605027797921199,
+       "multi_chip_turn_share": 0.18709209572153734,
+       "productive_turn_share": 0.4179357021996616,
+       "interference_rate": 0.06671501087744743,
+       "opponent_hops_per_turn": 0.07324147933284988
+      }
+     ],
+     "interference_rate": 0.06509526135808501,
+     "hops_per_turn": 0.6469223253541768,
+     "sampled_positions": 398,
+     "garble_opportunity": {
+      "p": 0.02763819095477387,
+      "lo": 0.015501325831752632,
+      "hi": 0.04880660047552865,
+      "n": 398
+     },
+     "zugzwang": {
+      "p": 0,
+      "lo": 0,
+      "hi": 0.0095599858252605,
+      "n": 398
+     },
+     "close_within": 2,
+     "close_finish": {
+      "p": null,
+      "lo": null,
+      "hi": null,
+      "n": 0
+     },
+     "margins": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    }
+   }
+  }
+ ],
+ "sweep": null
+}
