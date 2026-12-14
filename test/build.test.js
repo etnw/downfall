@@ -149,6 +149,18 @@ test('build: the page holds the layout for two players, the key list overlay and
   assert.ok(/not built yet/.test(page.html));
 });
 
+test('build: the page holds the game against the computer: its entry, its options and the policy code', () => {
+  for (const id of ['computer-fieldset', 'seat-options', 'level-options', 'view-options']) {
+    assert.equal(page.html.split('id="' + id + '"').length, 2, 'one element with id ' + id);
+  }
+  assert.ok(/One player against the computer/.test(page.html));
+  assert.ok(/Computer is moving/.test(page.html));
+  // The policies are bundled into the page, which still loads nothing else.
+  for (const name of ['src/ai/index.js', 'src/ai/easy.js', 'src/ai/view.js', 'src/ai/sim.js', 'src/ui/versus.js']) {
+    assert.ok(page.modules.includes(name), name);
+  }
+});
+
 test('build: the page holds the mode with a hidden side: its entry, its option and its cover words', () => {
   assert.equal(page.html.split('id="analysis-option"').length, 2, 'one checkbox for full undo');
   assert.ok(/Allow full undo \(analysis, reveals hidden information\)/.test(page.html));

@@ -219,3 +219,7 @@ input:focus-visible, button:focus-visible { outline: 3px solid #ffd84a; outline-
   #board-wrap { height: 92vh; flex: none; }
   #panel { flex: none; border-left: 0; border-top: 1px solid #333c4a; }
 }
+
+/* Against the computer. */
+#hot-banner.busy, #duo-turn-banner.busy { background: #2a3140; color: #f2f4f7; border: 2px dashed #b9c0cc; }
+#seat-options, #level-options, #view-options { display: flex; flex-wrap: wrap; gap: 0 14px; align-items: center; }

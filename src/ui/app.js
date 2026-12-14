@@ -1,5 +1,6 @@
 // The page: start screen, key handling, the solo layout, the layout for two
-// players side by side, the mode with a hidden side, and the frame loop that
+// players side by side, the mode with a hidden side, the game against the
+// computer (which uses one of these two layouts), and the frame loop that
 // ties the engine, the animator, the renderer and the sound together. Needs a DOM.
 
 import { createGame } from '../engine/game.js';
@@ -37,6 +38,17 @@ import {
   COVER_KEY,
 } from './hotseat.js';
 import { createHotSeatScreen } from './hotseatview.js';
+import { LEVELS, isBuilt, createPolicy, viewFor } from '../ai/index.js';
+import {
+  COMPUTER_VIEWS,
+  COMPUTER_VIEW_LABELS,
+  createComputerPlayer,
+  undoPlan,
+  versusNames,
+  versusBanner,
+  versusResultText,
+  versusPenaltyText,
+} from './versus.js';
 import { DEFAULT_TIMING, viewFromState, buildSteps, Animator } from './animation.js';
 import { createRenderer, drawChip, CHIP_STYLES } from './render.js';
 import { createSound } from './sound.js';
@@ -47,7 +59,8 @@ const HOT_LOG_LINES = 8;
 
 // Why the engine refused an action, in words.
 // noUndo: the mode with a hidden side without analysis, where a finished game cannot be stepped back.
-function refusalText(reason, game, action, noUndo = false) {
+// names: against the computer, the words for the two players (versus.js).
+function refusalText(reason, game, action, noUndo = false, names = null) {
   const selected = game.state.selected;
   switch (reason) {
     case 'no_wheel_selected':
@@ -57,6 +70,7 @@ function refusalText(reason, game, action, noUndo = false) {
     case 'must_turn_first':
       return 'Turn a wheel before ending the turn.';
     case 'opponent_just_turned':
+      if (names) return 'Wheel ' + action.wheel + ' is locked (greyed out): the computer has just turned it. Choose another wheel for this turn.';
       return 'Wheel ' + action.wheel + ' is locked (greyed out): player ' + game.state.lastTurn.player + ' has just turned it. Player ' + game.currentPlayer + ', choose another wheel for this turn.';
     case 'three_in_a_row':
       return 'Wheel ' + action.wheel + ' is locked (greyed out): you turned it three turns in a row. Choose another wheel for this turn.';
@@ -66,6 +80,10 @@ function refusalText(reason, game, action, noUndo = false) {
       return 'Undo stops at the start of your turn: the turn before it belongs to the other player. Full undo is the option "Allow full undo" on the start screen.';
     case 'revealed':
       return 'The game is over and both sides are shown: no undo. R restarts. Full undo is the option "Allow full undo" on the start screen.';
+    case 'computer_first':
+      return 'Nothing to undo: only the computer has moved so far.';
+    case 'own_turn_only':
+      return 'Shift+Z takes back single actions of your running turn only. Z takes back your last turn together with the reply of the computer.';
     case 'nothing_to_undo':
       return 'Nothing to undo: this is the start of the game.';
     case 'nothing_to_redo':
@@ -110,6 +128,14 @@ export function createApp({ document, window, geometries }) {
   let hotLogs = { 1: [], 2: [] };
   let hotMessage = '';
   let lastViewer = 1;
+  // Against the computer: { seat, hidden, seed, names, player } (versus.js),
+  // null in every other mode. The game then runs in the layout of the hidden
+  // mode (one board, no cover) or in the side by side layout.
+  let vs = null;
+  // What the computer did in a turn, by the engine event that ends the turn.
+  let computerTurns = new WeakMap();
+  // Who ended the turn that was shown last.
+  let lastEndedBy = null;
   const now = () => window.performance.now();
   let duoLayout = null;
   let stageKey = '';
@@ -226,9 +252,11 @@ export function createApp({ document, window, geometries }) {
   // The options for two players can only be set when that mode is ticked.
   function showModeOptions() {
     const mode = checkedValue('mode');
-    $('two-player-fieldset').disabled = mode !== 'side_by_side' && mode !== 'hot_seat';
-    // Full undo belongs to the mode with a hidden side only.
-    $('analysis-option').disabled = mode !== 'hot_seat';
+    const computer = mode === 'vs_computer';
+    $('two-player-fieldset').disabled = mode !== 'side_by_side' && mode !== 'hot_seat' && !computer;
+    $('computer-fieldset').disabled = !computer;
+    // Full undo belongs to the views with a hidden side only.
+    $('analysis-option').disabled = mode !== 'hot_seat' && !(computer && checkedValue('view') === 'hidden');
   }
 
   function buildStartScreen() {
@@ -241,6 +269,21 @@ export function createApp({ document, window, geometries }) {
     for (const first of FIRST_PLAYERS) {
       const input = radio($('first-options'), 'first', first, first === settings.firstPlayer, FIRST_PLAYER_LABELS[first]);
       input.setAttribute('aria-describedby', 'first-label');
+    }
+    for (const seat of [1, 2]) {
+      radio($('seat-options'), 'seat', seat, seat === settings.seat, 'Player ' + seat).setAttribute('aria-describedby', 'seat-label');
+    }
+    for (const level of LEVELS) {
+      const built = isBuilt(level.id);
+      const input = radio($('level-options'), 'level', level.id, level.id === settings.level, level.label + (built ? '' : ' (not built yet)'));
+      input.disabled = !built;
+      if (!built) input.parentNode.className = 'unbuilt';
+      input.setAttribute('aria-describedby', 'level-label');
+    }
+    for (const name of COMPUTER_VIEWS) {
+      const input = radio($('view-options'), 'view', name, name === settings.computerView, COMPUTER_VIEW_LABELS[name]);
+      input.setAttribute('aria-describedby', 'view-label');
+      input.addEventListener('change', showModeOptions);
     }
     $('seed-option').value = settings.seed === null ? '' : String(settings.seed);
     $('three-option').checked = settings.threeInARowLimit;
@@ -345,7 +388,13 @@ export function createApp({ document, window, geometries }) {
       settings.seed = /^\d{1,10}$/.test(seed) ? Number(seed) % 4294967296 : null;
       settings.threeInARowLimit = $('three-option').checked;
       settings.classicPenalty = $('penalty-option').checked;
-      settings.analysis = settings.mode === 'hot_seat' && $('analysis-option').checked;
+      if (settings.mode === 'vs_computer') {
+        settings.seat = Number(checkedValue('seat')) === 2 ? 2 : 1;
+        if (isBuilt(checkedValue('level'))) settings.level = checkedValue('level');
+        if (COMPUTER_VIEWS.includes(checkedValue('view'))) settings.computerView = checkedValue('view');
+      }
+      const hidden = settings.mode === 'hot_seat' || (settings.mode === 'vs_computer' && settings.computerView === 'hidden');
+      settings.analysis = hidden && $('analysis-option').checked;
     }
     startGame();
   }
@@ -424,8 +473,29 @@ export function createApp({ document, window, geometries }) {
     const drawn = { ...settings };
     if (needsStartSeed(settings) && settings.seed === null) drawn.seed = Math.floor(Math.random() * 4294967296);
     game = createGame(gameOptions(drawn, geometry));
-    duo = settings.mode === 'side_by_side';
-    hot = settings.mode === 'hot_seat';
+    const computer = settings.mode === 'vs_computer';
+    duo = settings.mode === 'side_by_side' || (computer && settings.computerView === 'both');
+    hot = settings.mode === 'hot_seat' || (computer && settings.computerView === 'hidden');
+    vs = null;
+    computerTurns = new WeakMap();
+    if (computer) {
+      // The policy draws from the seed of the game, or from a new one.
+      const seed = drawn.seed !== null ? drawn.seed : Math.floor(Math.random() * 4294967296);
+      const level = settings.level;
+      vs = {
+        seat: settings.seat,
+        hidden: hot,
+        seed,
+        level,
+        names: versusNames(settings.seat),
+        player: createComputerPlayer({
+          humanSeat: settings.seat,
+          policy: createPolicy(level, { seed }),
+          viewOf: (running, player) => viewFor(level, running, player),
+        }),
+      };
+    }
+    for (const board of boards) board.setTitle(vs ? vs.names.board(board.player) : 'Player ' + board.player);
     $('game').hidden = duo || hot;
     $('duo').hidden = !duo;
     hotScreen.element.hidden = !hot;
@@ -448,11 +518,21 @@ export function createApp({ document, window, geometries }) {
       // Nothing of an earlier game stays in the other layouts, and no board
       // is up: the game starts behind the cover for the player who starts.
       clearOtherLayouts();
-      narrators = { 1: createNarrator(1, game.chips), 2: createNarrator(2, game.chips) };
-      seen = { 1: snapshot(), 2: snapshot() };
-      lastViewer = game.currentPlayer;
-      screen = screenAtStart(game.currentPlayer, now());
-      hotScreen.showCover(screen.viewer, { analysis: settings.analysis });
+      if (vs) {
+        // One person looks: no cover. The board of the human stays up, and
+        // the board of the computer is not in the page until the game is over.
+        narrators = { [vs.seat]: makeNarrator(vs.seat) };
+        seen = {};
+        lastViewer = vs.seat;
+        screen = { phase: 'board', viewer: vs.seat, since: null };
+        hotScreen.showBoard(vs.seat, game, hotOptions());
+      } else {
+        narrators = { 1: makeNarrator(1), 2: makeNarrator(2) };
+        seen = { 1: snapshot(), 2: snapshot() };
+        lastViewer = game.currentPlayer;
+        screen = screenAtStart(game.currentPlayer, now());
+        hotScreen.showCover(screen.viewer, { analysis: settings.analysis });
+      }
     } else {
       hotScreen.clear();
       screen = null;
@@ -468,11 +548,12 @@ export function createApp({ document, window, geometries }) {
       }
     }
     $('start').hidden = true;
-    const setup = setupText(drawn, game.setup.firstPlayer);
+    const setup = setupText(drawn, game.setup.firstPlayer) + (vs ? ', computer seed ' + vs.seed : '');
     setText('status-setup', setup);
     setText('help-setup', 'This game: ' + setup + '.');
     setText('help-geometry', geometryNote(geometry.name, geometry.preset).short);
-    say((duo ? 'Player ' + game.currentPlayer + ' starts. ' : '') + 'Select a wheel with keys 1 to 5, turn it with Left and Right, end the turn with Enter.');
+    if (vs) say(startText());
+    else say((duo ? 'Player ' + game.currentPlayer + ' starts. ' : '') + 'Select a wheel with keys 1 to 5, turn it with Left and Right, end the turn with Enter.');
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   }
 
@@ -493,10 +574,16 @@ export function createApp({ document, window, geometries }) {
     return { view: viewFromState(game.state), index: game.history.length, turn: game.state.turnNumber };
   }
 
+  // Against the computer the lines say "the computer" instead of "player N".
+  function makeNarrator(viewer) {
+    if (!vs) return createNarrator(viewer, game.chips);
+    return createNarrator(viewer, game.chips, { otherName: 'the computer', penaltyLine: (event) => versusPenaltyText(event, vs.seat) });
+  }
+
   // A narrator for a player who has seen the first index actions of the
   // history: it has counted the wheel steps of the turn that was running then.
   function narratorAt(viewer, index) {
-    const narrator = createNarrator(viewer, game.chips);
+    const narrator = makeNarrator(viewer);
     let from = index;
     while (from > 0 && game.history[from - 1].action.type !== 'end') from -= 1;
     for (const entry of game.history.slice(from, index)) {
@@ -519,7 +606,64 @@ export function createApp({ document, window, geometries }) {
       const detail = wrongOrderDetail(game.chips, tray, tray[tray.length - 1]);
       options = { ...options, detail, colourName: CHIP_STYLES[detail.colour].name };
     }
+    if (vs) return versusResultText(result, { ...options, humanSeat: vs.seat });
     return resultText(result, options);
+  }
+
+  // ---- against the computer ----
+
+  function computerMoving() {
+    return vs !== null && game !== null && vs.player.busy(game);
+  }
+
+  const YOUR_MOVE = 'Your move: keys 1 to 5 select a wheel.';
+
+  // True for the shown event with which the move passes from the computer
+  // to the human.
+  function yourMoveNow(event) {
+    return vs !== null && event.type === 'turn_started' && event.player === vs.seat && lastEndedBy === vs.player.seat && !game.isOver && !computerMoving();
+  }
+
+  function startText() {
+    return computerMoving() ? 'The computer starts. Computer is moving.' : 'You start. Select a wheel with keys 1 to 5, turn it with Left and Right, end the turn with Enter.';
+  }
+
+  // After undo or redo against the computer: the board of the human is up
+  // (a finished game that was stepped back is hidden again), and the lines
+  // start again from here.
+  function versusAfterHistory() {
+    vs.player.reset();
+    if (!hot) return;
+    if (screen.phase !== 'board') {
+      screen = { phase: 'board', viewer: vs.seat, since: null };
+      hotScreen.showBoard(vs.seat, game, hotOptions());
+    }
+    narrators[vs.seat] = narratorAt(vs.seat, game.history.length);
+  }
+
+  // Let the computer do the next thing: think, or make one key step. Its
+  // actions go through the engine like those of a human and are shown with
+  // the same animation. In fast mode the whole turn is made at once.
+  function driveComputer() {
+    for (let guard = 0; guard < 5000; guard++) {
+      const step = vs.player.advance({ game, now: now(), idle: animator.idle, fast: ui.fast });
+      if (!step) return;
+      timer.started = true;
+      if (step.action.type === 'select') ui.notice = null;
+      if (step.action.type === 'end') {
+        // Said when the end of the turn is shown: wheel and key steps.
+        let from = game.history.length - 1;
+        while (from > 0 && game.history[from - 1].action.type !== 'end') from -= 1;
+        const steps = game.history.slice(from).filter((entry) => entry.action.type === 'turn').length;
+        const ended = step.result.events.find((event) => event.type === 'turn_ended');
+        if (ended && ended.wheel !== null) {
+          const degrees = steps * game.board.wheels[ended.wheel - 1].keyStep;
+          computerTurns.set(ended, 'the computer turned wheel ' + ended.wheel + ': ' + steps + (steps === 1 ? ' key step' : ' key steps') + ', ' + degrees + ' degrees in all');
+        }
+      }
+      show(step.result.events, step.action.type === 'turn');
+      if (!ui.fast) return;
+    }
   }
 
   // Change what is on screen. The picture must be up to date (animator
@@ -582,7 +726,10 @@ export function createApp({ document, window, geometries }) {
       hotLog(ui.result.title + ': ' + ui.result.reason, [1, 2]);
       return;
     }
-    if (screen.phase !== 'board' || !step || !step.line) return;
+    if (screen.phase !== 'board') return;
+    // Against the computer: its turn was shown, the human is next.
+    if (yourMoveNow(event)) hotMessage += (hotMessage ? ' ' : '') + YOUR_MOVE;
+    if (!step || !step.line) return;
     hotLog(step.line.log, [screen.viewer]);
     if (step.line.message) hotMessage = step.line.log.charAt(0).toUpperCase() + step.line.log.slice(1) + '.';
   }
@@ -590,6 +737,7 @@ export function createApp({ document, window, geometries }) {
   // Called by the animator when an event has been shown on screen.
   function onShown(event, step) {
     if (event.type === 'turn_started') shownTurn = event.turnNumber;
+    if (event.type === 'turn_ended') lastEndedBy = event.player;
     if (hot) return onShownHot(event, step);
     if (duo) return onShownDuo(event);
     const own = event.side === viewSide;
@@ -624,7 +772,8 @@ export function createApp({ document, window, geometries }) {
   // Two players: both sides are on screen, so every line names the player.
   function onShownDuo(event) {
     // A chip is seen on the board of its owner only (see eventBoards).
-    const owner = eventBoards(event).length === 1 ? 'player ' + eventBoards(event)[0] : null;
+    const nameOf = (player) => (vs ? vs.names.object(player) : 'player ' + player);
+    const owner = eventBoards(event).length === 1 ? nameOf(eventBoards(event)[0]) : null;
     if (event.type === 'chip_moved') {
       if (event.to.type !== 'tray') log(owner + ': ' + chipName(event.chip) + ' from ' + placeName(event.from) + ' to ' + placeName(event.to));
       return;
@@ -632,16 +781,26 @@ export function createApp({ document, window, geometries }) {
     if (event.type === 'chip_in_tray') {
       const text = chipName(event.chip) + ' is in the tray (' + event.position + ' of ' + CHIPS_PER_PLAYER + ')';
       log(owner + ': ' + text);
-      say('Player ' + event.owner + ': ' + text + '.');
+      say((vs ? vs.names.subject(event.owner) : 'Player ' + event.owner) + ': ' + text + '.');
       return;
     }
     if (event.type === 'turn_ended') {
-      log('player ' + event.player + ' ended the turn' + (event.wheel === null ? ' without a move' : ' on wheel ' + event.wheel));
+      const told = computerTurns.get(event);
+      if (told) {
+        log(told);
+        say(told.charAt(0).toUpperCase() + told.slice(1) + '.');
+        return;
+      }
+      log(nameOf(event.player) + ' ended the turn' + (event.wheel === null ? ' without a move' : ' on wheel ' + event.wheel));
+      return;
+    }
+    if (yourMoveNow(event)) {
+      say(($('duo-message').textContent + ' ' + YOUR_MOVE).trim());
       return;
     }
     if (event.type === 'penalty' || event.type === 'turn_skipped') {
       // Classic penalty: said in the message line and across the boards.
-      const text = penaltyText(event, event.type === 'turn_skipped' ? (event.player === 1 ? 2 : 1) : null);
+      const text = vs ? versusPenaltyText(event, vs.seat) : penaltyText(event, event.type === 'turn_skipped' ? (event.player === 1 ? 2 : 1) : null);
       ui.notice = text;
       log(text);
       say(text);
@@ -655,7 +814,7 @@ export function createApp({ document, window, geometries }) {
       const detail = wrongOrderDetail(game.chips, game.state.sides[result.loser - 1].tray, event.chip);
       options = { ...options, detail, colourName: CHIP_STYLES[detail.colour].name };
     }
-    ui.result = resultText(result, options);
+    ui.result = vs ? versusResultText(result, { ...options, humanSeat: vs.seat }) : resultText(result, options);
     ui.notice = null;
     log(ui.result.title + ': ' + ui.result.reason);
     say(ui.result.title + ': ' + ui.result.reason + '. Z steps back, R restarts.');
@@ -675,7 +834,7 @@ export function createApp({ document, window, geometries }) {
     if (hot) {
       // Shown to the player who is looking only. Each step gets its words
       // here, in order, from that player's narrator.
-      const viewer = screen.viewer;
+      const viewer = vs ? vs.seat : screen.viewer;
       const steps = buildSteps(events, { viewSide: viewer, keyStep, timing: animator.timing, farTick: true });
       for (const step of steps) {
         const event = step.kind === 'rotate' ? { type: 'wheel_rotated', wheel: step.wheel, delta: step.delta } : step.event;
@@ -691,21 +850,27 @@ export function createApp({ document, window, geometries }) {
   function act(action) {
     if (action.type !== 'restart') ui.confirmRestart = false;
     lastRoute = routeAction(action, game.currentPlayer);
-    const mover = duo && lastRoute.scope === 'player' ? 'Player ' + lastRoute.player + ': ' : '';
+    const mover = duo && !vs && lastRoute.scope === 'player' ? 'Player ' + lastRoute.player + ': ' : '';
+    const names = vs ? vs.names : null;
+    // Against the computer the human has no key for the game while the
+    // computer is to move: not for a move and not for undo or redo.
+    if (computerMoving() && ['select', 'turn', 'end', 'undo', 'undo_step', 'redo', 'redo_step'].includes(action.type)) {
+      return say('Computer is moving. Wait for its move, then it is your turn.');
+    }
     switch (action.type) {
       case 'select': {
         const r = game.selectWheel(action.wheel);
-        if (!r.ok) return say(refusalText(r.reason, game, action, hot && !settings.analysis));
+        if (!r.ok) return say(refusalText(r.reason, game, action, hot && !settings.analysis, names));
         ui.notice = null;
         const step = game.board.wheels[action.wheel - 1].keyStep;
         if (r.events[0].penalty) {
-          return say(mover + 'wheel ' + action.wheel + ' selected. Player ' + game.state.lastTurn.player + ' has just turned it: under the classic penalty you may turn it, but then you miss your next turn.');
+          return say(mover + 'wheel ' + action.wheel + ' selected. ' + (vs ? 'The computer' : 'Player ' + game.state.lastTurn.player) + ' has just turned it: under the classic penalty you may turn it, but then you miss your next turn.');
         }
         return say(mover + (mover ? 'wheel ' : 'Wheel ') + action.wheel + ' selected. Left and Right turn it by ' + step + ' degrees.');
       }
       case 'turn': {
         const r = game.turn(action.direction);
-        if (!r.ok) return say(refusalText(r.reason, game, action, hot && !settings.analysis));
+        if (!r.ok) return say(refusalText(r.reason, game, action, hot && !settings.analysis, names));
         timer.started = true;
         ui.notice = null;
         say(mover + (mover ? 'turning wheel ' : 'Turning wheel ') + game.state.selected + '. Enter ends the turn.');
@@ -713,10 +878,11 @@ export function createApp({ document, window, geometries }) {
       }
       case 'end': {
         const r = game.endTurn();
-        if (!r.ok) return say(refusalText(r.reason, game, action, hot && !settings.analysis));
-        say((isSolo() ? 'Turn ' : 'Player ' + game.currentPlayer + ', turn ') + game.state.turnNumber + '. Select a wheel with keys 1 to 5.');
+        if (!r.ok) return say(refusalText(r.reason, game, action, hot && !settings.analysis, names));
+        if (vs) say(computerMoving() ? 'Computer is moving.' : 'You move again. Select a wheel with keys 1 to 5.');
+        else say((isSolo() ? 'Turn ' : 'Player ' + game.currentPlayer + ', turn ') + game.state.turnNumber + '. Select a wheel with keys 1 to 5.');
         show(r.events, false);
-        if (hot) {
+        if (hot && !vs) {
           // The move passes: the cover goes up at once, for the next player.
           const next = screenAfterTurn(screen, { current: game.currentPlayer, over: game.isOver, now: now() });
           if (next !== screen) {
@@ -730,13 +896,27 @@ export function createApp({ document, window, geometries }) {
       case 'undo_step': {
         // Z: one wheel move (the selection, all its steps and the end of the
         // turn). Shift+Z: one single action.
+        if (vs) {
+          // Z: the running turn of the human, or at its start the reply of
+          // the computer and the turn of the human before it. Shift+Z: one
+          // action of the running turn (see undoPlan in versus.js).
+          const plan = undoPlan({ kind: action.type === 'undo' ? 'move' : 'step', history: game.history, humanSeat: vs.seat, hidden: vs.hidden, analysis: settings.analysis, over: game.isOver });
+          if (!plan.ok) return say(refusalText(plan.reason, game, action, true, names));
+          const undone = [];
+          for (let k = 0; k < plan.count; k++) undone.push(game.undo().events[0].action);
+          animator.finish();
+          snapToGame();
+          versusAfterHistory();
+          const what = plan.reply ? 'your last turn and the reply of the computer' : moveText(undone);
+          return say('Undone: ' + what + '. ' + (game.history.length === 0 ? 'This is the start of the game. ' : '') + 'Y redoes.');
+        }
         if (hot) {
           // Without analysis mode undo stays inside the running turn.
           const rule = undoRule({ analysis: settings.analysis, history: game.history, over: game.isOver });
           if (!rule.ok) return say(refusalText(rule.reason, game, action, true));
         }
         const r = action.type === 'undo' ? game.undoMove() : game.undo();
-        if (!r.ok) return say(refusalText(r.reason, game, action, hot && !settings.analysis));
+        if (!r.ok) return say(refusalText(r.reason, game, action, hot && !settings.analysis, names));
         animator.finish();
         snapToGame();
         const left = game.history.length === 0 ? 'This is the start of the game.' : 'Z undoes a wheel move, Shift+Z one action.';
@@ -750,16 +930,16 @@ export function createApp({ document, window, geometries }) {
         let steps;
         if (action.type === 'redo') {
           const r = game.redoMove();
-          if (!r.ok) return say(refusalText(r.reason, game, action, hot && !settings.analysis));
+          if (!r.ok) return say(refusalText(r.reason, game, action, hot && !settings.analysis, names));
           steps = r.steps;
         } else {
           const next = game.redoStack[game.redoStack.length - 1];
           const r = game.redo();
-          if (!r.ok) return say(refusalText(r.reason, game, action, hot && !settings.analysis));
+          if (!r.ok) return say(refusalText(r.reason, game, action, hot && !settings.analysis, names));
           steps = [{ action: next, events: r.events }];
         }
         say('Redone: ' + moveText(steps.map((step) => step.action)) + '.');
-        if (hot && crossesTurn(steps.map((step) => step.action))) {
+        if (hot && !vs && crossesTurn(steps.map((step) => step.action))) {
           // Analysis mode only: the move passed, so nothing is played out on
           // the board of the player who was looking.
           animator.finish();
@@ -777,10 +957,11 @@ export function createApp({ document, window, geometries }) {
           return say('Press R again to restart and drop this game. Any other key cancels.');
         }
         startGame();
+        if (vs) return say('Restarted. ' + startText());
         return say('Restarted. ' + (duo ? 'Player ' + game.currentPlayer + ' starts. ' : '') + 'Select a wheel with keys 1 to 5.');
       }
       case 'menu':
-        if (hot && screen.phase === 'board') {
+        if (hot && !vs && screen.phase === 'board') {
           // No board stays behind the start screen: the cover goes up first.
           animator.finish();
           setScreen(screenForMenu(screen, { current: game.currentPlayer, now: now() }));
@@ -876,7 +1057,9 @@ export function createApp({ document, window, geometries }) {
       setText(prefix + 'debug', ui.debug ? '(on)' : '(off)');
     }
     let who = '';
-    if (game !== null && (duo || hot)) {
+    if (game !== null && vs) {
+      who = 'You play player ' + vs.seat + '. The computer plays player ' + vs.player.seat + ' (level ' + vs.level + '). While the computer moves the keys of the game do nothing.';
+    } else if (game !== null && (duo || hot)) {
       who = 'Both players use the same keys. Only the player to move can play'
         + (game.isOver ? '.' : ': now player ' + game.currentPlayer + '. Right turns a wheel clockwise as that player sees it.');
     }
@@ -918,8 +1101,10 @@ export function createApp({ document, window, geometries }) {
     setText('duo-time', formatTime(timer.elapsed));
     setText('duo-wheel', state.selected === null ? 'none' : state.selected + ' (' + state.steps + (state.steps === 1 ? ' step)' : ' steps)'));
     setText('duo-locked', locked.length > 0 ? locked.join(', ') : 'none');
-    setText('duo-turn-banner', over ? turnBanner(state) : 'Player ' + state.current + ' to move');
-    const bannerClass = over ? 'over' : 'p' + state.current;
+    const busy = !over && computerMoving();
+    if (vs) setText('duo-turn-banner', over ? 'Game over: ' + ui.result.title.toLowerCase() : versusBanner({ current: state.current, over: game.isOver, humanSeat: vs.seat }));
+    else setText('duo-turn-banner', over ? turnBanner(state) : 'Player ' + state.current + ' to move');
+    const bannerClass = over ? 'over' : busy ? 'busy' : 'p' + state.current;
     if (shown.bannerClass !== bannerClass) {
       shown.bannerClass = bannerClass;
       $('duo-turn-banner').className = bannerClass;
@@ -941,17 +1126,26 @@ export function createApp({ document, window, geometries }) {
   function drawHot() {
     if (screen.phase === 'cover') return;
     const state = game.state;
-    const locked = lockedWheels();
-    const status = screen.phase === 'board'
+    // Against the computer, while it moves: the wheel it has picked and the
+    // wheels that are locked for it are not shown. A selection is not seen
+    // across the frame, and its lock can depend on its hidden chips.
+    const waiting = computerMoving();
+    const locked = waiting ? [] : lockedWheels();
+    let status = screen.phase === 'board'
       ? hotStatus({ state, view, viewer: screen.viewer, board: game.board, locked })
       : { player: '', turn: String(state.turnNumber), tray: '', wheel: 'none', locked: 'none' };
+    if (vs && screen.phase === 'board') {
+      status = { ...status, player: versusBanner({ current: state.current, over: game.isOver, humanSeat: vs.seat }) };
+      if (waiting) status.wheel = 'none';
+    }
     hotScreen.draw({
       view,
-      ui: { selected: game.isOver ? null : state.selected, locked, debug: ui.debug },
+      ui: { selected: game.isOver || waiting ? null : state.selected, locked, debug: ui.debug },
       status: { ...status, time: formatTime(timer.elapsed) },
       message: hotMessage,
       lines: hotLogs[lastViewer].slice(-HOT_LOG_LINES),
       result: ui.result,
+      waiting,
     });
   }
 
@@ -963,6 +1157,8 @@ export function createApp({ document, window, geometries }) {
       const covered = hot && screen.phase === 'cover';
       if (timer.started && !game.isOver && !startScreenOpen() && !covered) timer.elapsed += dt;
       animator.advance(dt);
+      // The computer waits while the start screen or the key list is open.
+      if (vs && !startScreenOpen() && !ui.help) driveComputer();
       if (hot) {
         drawHot();
       } else if (duo) {
@@ -996,8 +1192,16 @@ export function createApp({ document, window, geometries }) {
     get geometryName() {
       return geometry.name;
     },
+    // False while something is still moving on screen, and while the
+    // computer is to move.
     get idle() {
-      return game !== null && animator.idle;
+      return game !== null && animator.idle && !computerMoving();
+    },
+    // Against the computer: null in other modes, else the seat of the human,
+    // the view, the level, the seed and whether the computer is moving now.
+    get versus() {
+      if (!vs) return null;
+      return { seat: vs.seat, computerSeat: vs.player.seat, hidden: vs.hidden, level: vs.level, seed: vs.seed, moving: computerMoving(), phase: vs.player.phase };
     },
     get soundOn() {
       return sound.enabled;

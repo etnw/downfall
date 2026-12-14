@@ -96,13 +96,19 @@
     </fieldset>
     </div>
     <div>
+    <fieldset id="computer-fieldset">
+      <legend>Against the computer</legend>
+      <div id="seat-options"><span id="seat-label">You play:</span></div>
+      <div id="level-options"><span id="level-label">Computer level:</span></div>
+      <div id="view-options"><span id="view-label">View:</span></div>
+    </fieldset>
     <fieldset id="two-player-fieldset">
-      <legend>Two players</legend>
+      <legend>Two sides (two players, or against the computer)</legend>
       <div id="first-options"><span id="first-label">Who starts:</span></div>
       <label for="seed-option" class="inline">Seed for the random draw (whole number, empty: a new one each game) <input type="text" inputmode="numeric" id="seed-option" size="10" maxlength="10" autocomplete="off"></label>
       <label><input type="checkbox" id="three-option"> Three-in-a-row limit: a player may not turn the same wheel in more than three turns in a row</label>
       <label><input type="checkbox" id="penalty-option"> Classic penalty: the wheel the other player just turned may be turned, but then you miss your next turn</label>
-      <label><input type="checkbox" id="analysis-option"> Allow full undo (analysis, reveals hidden information). For "one hidden" only: without it undo stays inside your own turn.</label>
+      <label><input type="checkbox" id="analysis-option"> Allow full undo (analysis, reveals hidden information). For "one hidden" and the hidden view against the computer only.</label>
     </fieldset>
     <fieldset>
       <legend>Rules</legend>
@@ -115,7 +121,7 @@
     </div>
     </div>
     <p id="resume-hint" hidden><kbd>Esc</kbd> goes back to the running game.</p>
-    <p class="small">In the game: keys 1 to 5 select a wheel, Left and Right turn it, Enter ends the turn, H lists all keys. With two players both use the same keys: only the player to move can play. With one side hidden a cover is shown between the turns: Space takes it away when only the player to move is looking.</p>
+    <p class="small">In the game: keys 1 to 5 select a wheel, Left and Right turn it, Enter ends the turn, H lists all keys. With two players both use the same keys: only the player to move can play. With one side hidden a cover is shown between the turns: Space takes it away when only the player to move is looking. Against the computer you play one side and the computer answers each of your turns.</p>
     <p class="small" id="geometry-note-start"></p>
   </div>
 </div>
