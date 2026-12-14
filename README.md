@@ -4,7 +4,7 @@ A computer version of the 1970s two-sided Milton Bradley board game Downfall (Ge
 
 Status: the engine (phase 1) and a playable solo game in one HTML file (phase 2, with the build-time geometry of phase 2b and the solo mode of phase 3) are built. The two-player modes and the computer opponent are not built yet, see "Not built yet".
 
-Plan and rules research: [261214v10_downfall-rules-and-plan.md](261214v10_downfall-rules-and-plan.md). Earlier versions are in `_archive/`.
+Plan and rules research: [261214v11_downfall-rules-and-plan.md](261214v11_downfall-rules-and-plan.md). Earlier versions are in `_archive/`.
 
 The geometry lives in `config/geometry.json`, which holds two presets. The game draws and plays whatever that file says, and says on its start screen which preset is in use and what is known about it. See "Geometry presets" below.
 
