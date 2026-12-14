@@ -58,7 +58,7 @@ footer { margin-top: 0.6rem; font-size: 0.76rem; color: #b9c0cc; border-top: 1px
 fieldset { border: 1px solid #47536a; border-radius: 6px; margin: 0.9rem 0; padding: 8px 12px; }
 legend { padding: 0 6px; color: #d5dae2; }
 fieldset label { display: block; padding: 4px 0; cursor: pointer; }
-input[type="radio"] { accent-color: #5be0ff; width: 1.05em; height: 1.05em; }
+input[type="radio"], input[type="checkbox"] { accent-color: #5be0ff; width: 1.05em; height: 1.05em; }
 input:focus-visible, button:focus-visible { outline: 3px solid #ffd84a; outline-offset: 2px; }
 #start-button { font: inherit; font-weight: 700; font-size: 1.1rem; color: #06222c; background: #5be0ff; border: 0; border-radius: 6px; padding: 8px 22px; cursor: pointer; }
 #start-button kbd { background: #06222c; border-color: #06222c; }

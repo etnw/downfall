@@ -85,6 +85,9 @@ async function main() {
       message: document.getElementById('message').textContent,
       startOpen: !document.getElementById('start').hidden,
       soundStarted: d.soundStarted,
+      soundOn: d.soundOn,
+      soundFlag: document.getElementById('flag-sound').textContent,
+      played: Object.values(d.soundStats.played).reduce((a, b) => a + b, 0),
     };
   });
 
@@ -94,7 +97,8 @@ async function main() {
   await shot('01-start-screen');
   check(await page.evaluate((name) => window.Downfall.geometryName === name && document.querySelector('input[name="geometry"]:checked').value === name, presetName), 'the page uses the geometry preset "' + presetName + '" and ticks it on the start screen');
   check(await page.evaluate(() => !document.getElementById('start').hidden), 'the start screen is shown first');
-  check(await page.evaluate(() => window.Downfall.soundStarted === false), 'no audio context before the first key press');
+  check(await page.evaluate(() => window.Downfall.soundStarted === false && window.Downfall.soundOn === false), 'sound is off and there is no audio context');
+  check(await page.evaluate(() => document.getElementById('sound-option').checked === false), 'the Sound checkbox on the start screen is not ticked');
   // G walks through the embedded presets and comes back to the first one.
   const presetCount = await page.evaluate(() => document.querySelectorAll('input[name="geometry"]').length);
   check(presetCount >= 2, 'the start screen offers ' + presetCount + ' geometry presets');
@@ -109,7 +113,8 @@ async function main() {
   await idle();
   let s = await info();
   check(!s.startOpen && s.turn === 1 && s.tray === 0, 'Enter starts a solo game');
-  check(s.soundStarted, 'the audio context exists after the first key press');
+  check(!s.soundStarted && !s.soundOn, 'sound off by default: still no audio context after key presses');
+  check(s.soundFlag === 'sound off', 'the key list shows "sound off"');
   check(await page.evaluate(() => window.Downfall.game.setup.startingOrder === '1-2-3-4-5' && window.Downfall.game.rules.mode === 'solo'), 'default order 1-2-3-4-5, solo mode');
   check(await page.evaluate(() => document.querySelectorAll('#board .chip').length === 10), 'ten chips are drawn (own side only)');
   check(await page.evaluate((name) => window.Downfall.game.geometryName === name, presetName), 'the game runs on the preset "' + presetName + '"');
@@ -179,6 +184,47 @@ async function main() {
   s = await info();
   check(s.history === 0 && s.turn === 1, 'a second R restarts');
 
+  // 3b. Sound: off by default, M switches it on and off.
+  await press(['3', 'ArrowRight', 'ArrowLeft']);
+  s = await info();
+  check(!s.soundStarted && s.played === 0, 'sound off by default: turning a wheel creates no audio context and plays nothing');
+  await press(['m']);
+  s = await info();
+  check(s.soundOn && s.soundStarted && s.soundFlag === 'sound on' && /Sound on/.test(s.message), 'M switches the sound on: the audio context is created, the key list shows "sound on"');
+  await press(['ArrowRight']);
+  s = await info();
+  const heard = s.played;
+  check(heard > 0, 'with sound on a turn step is heard (' + heard + ' sounds started)');
+  await press(['m', 'ArrowLeft']);
+  s = await info();
+  check(!s.soundOn && s.played === heard && s.soundFlag === 'sound off', 'M again: sound off, a turn step plays nothing');
+  await press(['m', 'ArrowRight']);
+  s = await info();
+  check(s.soundOn && s.played > heard, 'a third M: sound is back');
+  // The checkbox on the start screen follows, and switches the sound too.
+  await press(['Escape']);
+  check(await page.evaluate(() => document.getElementById('sound-option').checked === true), 'the Sound checkbox on the start screen is ticked while sound is on');
+  await shot('01b-start-screen-sound-on');
+  await page.click('#sound-option');
+  check(await page.evaluate(() => window.Downfall.soundOn === false), 'unticking the checkbox switches the sound off');
+  await page.keyboard.press('Escape');
+  // A fresh page: ticking the checkbox creates the audio context in that click.
+  await page.goto(pageUrl());
+  await page.waitForFunction(() => window.Downfall);
+  await page.click('#sound-option');
+  check(await page.evaluate(() => window.Downfall.soundOn && window.Downfall.soundStarted), 'ticking the checkbox switches the sound on and creates the audio context');
+  // sound=on in the address: on, but the context waits for the first key press.
+  await page.goto(pageUrl('start=1&sound=on'));
+  await page.waitForFunction(() => window.Downfall && window.Downfall.game);
+  s = await info();
+  check(s.soundOn && !s.soundStarted && s.soundFlag === 'sound on', 'sound=on in the address: sound is on, no audio context before the first key press');
+  await press(['2']);
+  s = await info();
+  check(s.soundStarted, 'sound=on: the audio context exists after the first key press');
+  await press(['ArrowRight']);
+  s = await info();
+  check(s.played > 0, 'sound=on: a turn step is heard');
+
   // 4. Walk the first chip to the tray, animated (not in fast mode).
   const win = plan({}, 10, true);
   check(win.trayCount === 10, 'the planner finds a full standard game for this geometry (' + win.keys.length + ' key presses)');
@@ -194,8 +240,8 @@ async function main() {
   await page.waitForFunction(() => window.Downfall.view.transit !== null && window.Downfall.view.transit.t > 0.35, null, { timeout: 30000 });
   check(await page.evaluate(() => window.Downfall.view.transit !== null), 'a chip is drawn on its way between two places (slow motion)');
   await shot('05-chip-leaving-chute');
-  // Back to normal speed for the whole walk.
-  await page.goto(pageUrl('start=1'));
+  // Back to normal speed for the whole walk, with sound.
+  await page.goto(pageUrl('start=1&sound=on'));
   await page.waitForFunction(() => window.Downfall && window.Downfall.game);
   const before = Date.now();
   await press(firstChip);
@@ -234,7 +280,7 @@ async function main() {
   check(await page.evaluate(() => document.querySelector('#board .banner').getAttribute('visibility') === 'hidden'), 'the banner is gone after undo');
 
   // 6. Loss: reverse order, the first chip to arrive is a 5.
-  await page.goto(pageUrl('order=54321&start=1&fast=1'));
+  await page.goto(pageUrl('order=54321&start=1&fast=1&sound=on'));
   await page.waitForFunction(() => window.Downfall && window.Downfall.game);
   const lose = plan({ startingOrder: '5-4-3-2-1' }, 1, false).keys;
   await press(lose);
@@ -248,7 +294,7 @@ async function main() {
   const clicks = audio.played.click;
   await press(['ArrowLeft']);
   audio = await page.evaluate(() => window.Downfall.soundStats);
-  check(audio.played.click === clicks, 'M mutes: a turn makes no sound');
+  check(audio.played.click === clicks, 'M switches the sound off: a turn makes no sound');
   // Sound on again, and two steps forward: the same chip falls out of order again.
   await press(['m', 'ArrowRight', 'ArrowRight']);
   audio = await page.evaluate(() => window.Downfall.soundStats);

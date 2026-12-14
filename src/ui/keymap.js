@@ -1,6 +1,7 @@
 // Keyboard: which key does what. Pure, no DOM access.
 
-// Shown on screen, in this order. Hints with a flag also show its state (on or off).
+// Shown on screen, in this order. Hints with a flag also show its state
+// ("sound off" or "sound on" for the sound, on or off for the others).
 export const KEY_HINTS = [
   { keys: '1 to 5', text: 'select a wheel' },
   { keys: 'Left / Right', text: 'turn it one step (Right: clockwise)' },
@@ -11,7 +12,7 @@ export const KEY_HINTS = [
   { keys: 'Shift+Y', text: 'redo one action' },
   { keys: 'R', text: 'restart with the same settings' },
   { keys: 'N or Esc', text: 'start screen' },
-  { keys: 'M', text: 'sound', flag: 'sound' },
+  { keys: 'M', text: 'switch the sound on or off, now:', flag: 'sound' },
   { keys: 'F', text: 'fast mode, no animation', flag: 'fast' },
   { keys: 'D', text: 'debug, show contact points', flag: 'debug' },
 ];
@@ -21,7 +22,7 @@ export const KEY_HINTS = [
 // Actions: { type: 'select', wheel }, { type: 'turn', direction }, { type: 'end' },
 // { type: 'undo' } and { type: 'redo' } (one wheel move), { type: 'undo_step' }
 // and { type: 'redo_step' } (one single action), { type: 'restart' }, { type: 'menu' },
-// { type: 'mute' }, { type: 'fast' }, { type: 'debug' }.
+// { type: 'sound' }, { type: 'fast' }, { type: 'debug' }.
 export function keyToAction(event, wheelCount = 5) {
   if (!event || typeof event.key !== 'string' || event.altKey) return null;
   const key = event.key;
@@ -48,7 +49,7 @@ export function keyToAction(event, wheelCount = 5) {
   if (lower === 'y') return { type: event.shiftKey ? 'redo_step' : 'redo' };
   if (lower === 'r') return { type: 'restart' };
   if (lower === 'n') return { type: 'menu' };
-  if (lower === 'm') return { type: 'mute' };
+  if (lower === 'm') return { type: 'sound' };
   if (lower === 'f') return { type: 'fast' };
   if (lower === 'd') return { type: 'debug' };
   return null;

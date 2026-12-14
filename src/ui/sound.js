@@ -1,27 +1,32 @@
 // Sound, generated in code with WebAudio. No audio files.
-// The audio context is only created by unlock(), which the page calls on the
-// first key press (browsers do not allow sound before a user action).
+// Sound is off until setEnabled(true). While it is off no audio context
+// exists and nothing is played. The context is created by setEnabled(true) or
+// by unlock(), which the page calls from key presses and clicks only (browsers
+// do not allow sound before a user action).
 
 // Do not repeat the same sound within this many milliseconds (fast mode and
 // held keys would otherwise stack dozens of copies).
 const MIN_GAP_MS = 25;
+const VOLUME = 0.5;
 
 export function createSound(windowObject) {
   const AudioContextClass = windowObject && (windowObject.AudioContext || windowObject.webkitAudioContext);
   let context = null;
   let master = null;
-  let muted = false;
+  let enabled = false;
   const lastPlayed = {};
   // For checks: how often each sound was started, and the last failure.
   const played = {};
   let lastError = null;
 
+  // Create the audio context if sound is on and there is none yet.
+  // Call from a user action only.
   function unlock() {
-    if (context || !AudioContextClass) return;
+    if (!enabled || context || !AudioContextClass) return;
     try {
       context = new AudioContextClass();
       master = context.createGain();
-      master.gain.value = 0.5;
+      master.gain.value = VOLUME;
       master.connect(context.destination);
     } catch (err) {
       context = null;
@@ -98,7 +103,7 @@ export function createSound(windowObject) {
   };
 
   function play(name) {
-    if (muted || !context || !sounds[name]) return;
+    if (!enabled || !context || !sounds[name]) return;
     const now = context.currentTime * 1000;
     if (lastPlayed[name] !== undefined && now - lastPlayed[name] < MIN_GAP_MS) return;
     lastPlayed[name] = now;
@@ -115,11 +120,17 @@ export function createSound(windowObject) {
   return {
     unlock,
     play,
-    setMuted(value) {
-      muted = Boolean(value);
+    // Switch the sound on or off. With userAction true (a key press or a
+    // click) the audio context is created at once; without it (the option in
+    // the address) it waits for the first unlock().
+    setEnabled(value, userAction = false) {
+      enabled = Boolean(value);
+      if (enabled && userAction) unlock();
+      // Off also silences sounds that are still ringing.
+      if (master) master.gain.value = enabled ? VOLUME : 0;
     },
-    get muted() {
-      return muted;
+    get enabled() {
+      return enabled;
     },
     get started() {
       return context !== null;

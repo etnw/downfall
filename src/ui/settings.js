@@ -38,7 +38,8 @@ export function defaultSettings() {
     autoStart: false,
     fast: false,
     debug: false,
-    muted: false,
+    // Sound is off unless the player switches it on.
+    sound: false,
     // Animation speed factor: 1 is normal, 0.1 is slow motion.
     speed: 1,
   };
@@ -56,7 +57,8 @@ function flag(value) {
 //   seed     whole number (random variant)
 //   geometry name of an embedded geometry preset, for example diagram_3 or best_estimate
 //   start    1: skip the start screen
-//   fast, debug, mute   1: switch on
+//   fast, debug   1: switch on
+//   sound    on: start with sound (off is the default; 1 and true also mean on)
 //   speed    animation speed factor from 0.01 to 10 (1 is normal), for looking at the animation
 //   dev      two_player: developer aid, both players in turn on one screen, nothing hidden
 export function parseQuery(search) {
@@ -75,7 +77,7 @@ export function parseQuery(search) {
   if (params.has('start')) settings.autoStart = flag(params.get('start'));
   if (params.has('fast')) settings.fast = flag(params.get('fast'));
   if (params.has('debug')) settings.debug = flag(params.get('debug'));
-  if (params.has('mute')) settings.muted = flag(params.get('mute'));
+  if (params.has('sound')) settings.sound = params.get('sound') === 'on' || params.get('sound') === '1' || params.get('sound') === 'true';
   if (params.has('speed')) {
     const speed = Number(params.get('speed'));
     if (Number.isFinite(speed) && speed >= 0.01 && speed <= 10) settings.speed = speed;

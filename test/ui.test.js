@@ -19,6 +19,7 @@ import {
   chipPositions,
   contactPoints,
 } from '../src/ui/transform.js';
+import { createSound } from '../src/ui/sound.js';
 import { DEFAULT_TIMING, viewFromState, applyEvent, buildSteps, Animator } from '../src/ui/animation.js';
 import { STARTING_ORDERS, VARIANTS } from '../src/engine/setup.js';
 import { loadGeometryFile } from '../src/engine/load-node.js';
@@ -57,8 +58,8 @@ test('keys: undo and redo, plain and with Ctrl or Cmd', () => {
   assert.deepEqual(keyToAction({ key: 'y', ctrlKey: true }), { type: 'redo' });
 });
 
-test('keys: restart, start screen, mute, fast, debug in either letter case', () => {
-  const expected = { r: 'restart', n: 'menu', m: 'mute', f: 'fast', d: 'debug' };
+test('keys: restart, start screen, sound, fast, debug in either letter case', () => {
+  const expected = { r: 'restart', n: 'menu', m: 'sound', f: 'fast', d: 'debug' };
   for (const [key, type] of Object.entries(expected)) {
     assert.deepEqual(keyToAction({ key }), { type });
     assert.deepEqual(keyToAction({ key: key.toUpperCase(), shiftKey: true }), { type });
@@ -82,6 +83,76 @@ test('keys: every on-screen hint has keys and a text', () => {
   assert.deepEqual(KEY_HINTS.filter((h) => h.flag).map((h) => h.flag), ['sound', 'fast', 'debug']);
 });
 
+// ---- sound ----
+
+// A stand-in for the browser's AudioContext that counts what is made.
+function fakeAudio() {
+  const made = { contexts: 0, sources: 0 };
+  const param = () => ({ value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} });
+  const node = () => ({ connect() {}, start() { made.sources += 1; }, stop() {}, frequency: param(), gain: param(), Q: param() });
+  class AudioContext {
+    constructor() {
+      made.contexts += 1;
+      this.currentTime = made.contexts; // far apart, so no sound is dropped as a repeat
+      this.sampleRate = 8000;
+      this.state = 'running';
+      this.destination = {};
+    }
+    createGain() { return node(); }
+    createOscillator() { return node(); }
+    createBiquadFilter() { return node(); }
+    createBufferSource() { return node(); }
+    createBuffer(channels, frames) { return { getChannelData: () => new Float32Array(frames) }; }
+  }
+  return { window: { AudioContext }, made };
+}
+
+test('sound: off by default, no audio context and nothing played', () => {
+  const { window, made } = fakeAudio();
+  const sound = createSound(window);
+  assert.equal(sound.enabled, false);
+  sound.unlock(); // a key press while sound is off
+  sound.play('click');
+  assert.equal(sound.started, false);
+  assert.equal(made.contexts, 0);
+  assert.equal(made.sources, 0);
+  assert.deepEqual(sound.stats, { played: {}, lastError: null });
+});
+
+test('sound: switched on by a user action it makes one context and plays, off again it is silent', () => {
+  const { window, made } = fakeAudio();
+  const sound = createSound(window);
+  sound.setEnabled(true, true);
+  assert.equal(sound.started, true);
+  assert.equal(made.contexts, 1);
+  sound.play('click');
+  assert.deepEqual(sound.stats, { played: { click: 1 }, lastError: null });
+  assert.ok(made.sources > 0);
+  const before = made.sources;
+  sound.setEnabled(false, true);
+  sound.play('tray');
+  assert.equal(made.sources, before);
+  assert.deepEqual(sound.stats.played, { click: 1 });
+  // On again: the same context is used.
+  sound.setEnabled(true, true);
+  sound.play('tray');
+  assert.equal(made.contexts, 1);
+  assert.deepEqual(sound.stats.played, { click: 1, tray: 1 });
+});
+
+test('sound: switched on from the address, the context waits for the first user action', () => {
+  const { window, made } = fakeAudio();
+  const sound = createSound(window);
+  sound.setEnabled(true);
+  sound.play('click');
+  assert.equal(made.contexts, 0);
+  assert.deepEqual(sound.stats.played, {});
+  sound.unlock(); // the first key press
+  assert.equal(made.contexts, 1);
+  sound.play('click');
+  assert.deepEqual(sound.stats.played, { click: 1 });
+});
+
 // ---- settings ----
 
 test('undo text: a wheel move in words', () => {
@@ -98,13 +169,14 @@ test('undo text: a wheel move in words', () => {
   assert.ok(/wheel move/.test(KEY_HINTS.find((h) => h.keys === 'Z').text));
 });
 
-test('settings: defaults are solo, order 1-2-3-4-5, standard rules, sound on', () => {
+// Sound used to be on by default, with a mute option. The owner asked for off by default.
+test('settings: defaults are solo, order 1-2-3-4-5, standard rules, sound off', () => {
   const s = parseQuery('');
   assert.deepEqual(s, defaultSettings());
   assert.equal(s.mode, 'solo');
   assert.equal(s.startingOrder, '1-2-3-4-5');
   assert.equal(s.variant, 'standard');
-  assert.equal(s.muted, false);
+  assert.equal(s.sound, false);
   assert.equal(s.autoStart, false);
 });
 
@@ -114,11 +186,15 @@ test('settings: the query string picks order, variant and switches', () => {
   assert.equal(parseQuery('?order=mixed').startingOrder, '5-5-3-3-1/4-4-2-2-1');
   assert.equal(parseQuery('?order=5-5-3-3-1%2F4-4-2-2-1').startingOrder, '5-5-3-3-1/4-4-2-2-1');
   assert.equal(parseQuery('?variant=beginner').variant, 'beginner');
-  const s = parseQuery('?start=1&fast=1&debug=1&mute=1&seed=42&chuteA=right&speed=0.5');
+  const s = parseQuery('?start=1&fast=1&debug=1&sound=on&seed=42&chuteA=right&speed=0.5');
   assert.equal(s.autoStart, true);
   assert.equal(s.fast, true);
   assert.equal(s.debug, true);
-  assert.equal(s.muted, true);
+  assert.equal(s.sound, true);
+  assert.equal(parseQuery('?sound=off').sound, false);
+  assert.equal(parseQuery('?sound=1').sound, true);
+  // The old mute option is gone: it is ignored like any unknown key.
+  assert.deepEqual(parseQuery('?mute=1'), defaultSettings());
   assert.equal(s.seed, 42);
   assert.equal(s.chuteA, 'right');
   assert.equal(s.speed, 0.5);

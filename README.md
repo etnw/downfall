@@ -18,7 +18,7 @@ npm run build
 
 This writes `dist/downfall.html` (not kept in git). Open that file in a browser, for example by double click. It is one self-contained page: engine, interface, styles, sound and both geometry presets are inside, and it loads nothing else, so it runs offline.
 
-You play solo practice: your side of the frame with two chutes of five chips each. The far side carries hidden chips with their own two chutes. They are not drawn and cannot make you lose, but they turn with your wheels and you hear them change wheels. On the start screen you choose the starting order (1-2-3-4-5, 5-4-3-2-1, or 5-5-3-3-1 and 4-4-2-2-1 with alternating colours) and the rules (standard, beginner, random loading order).
+You play solo practice: your side of the frame with two chutes of five chips each. The far side carries hidden chips with their own two chutes. They are not drawn and cannot make you lose, but they turn with your wheels and, with the sound switched on, you hear them change wheels. On the start screen you choose the starting order (1-2-3-4-5, 5-4-3-2-1, or 5-5-3-3-1 and 4-4-2-2-1 with alternating colours) and the rules (standard, beginner, random loading order).
 
 ### Keys
 
@@ -33,11 +33,11 @@ You play solo practice: your side of the frame with two chutes of five chips eac
 | Shift+Y | Redo one single action |
 | R | Restart with the same settings (asks for a second R while a game is running) |
 | N, Esc | Start screen (Esc there returns to the running game) |
-| M | Sound on or off. Sound is on by default and starts with the first key press. |
+| M | Sound on or off. Sound is off by default. The key list on the page shows "sound off" or "sound on". |
 | F | Fast mode: no animation |
 | D | Debug: contact points, slot tolerance and wheel angles |
 
-On the start screen: 1, 2, 3 pick the starting order, G picks the next geometry preset, Tab and the arrow keys move between the options, Enter starts.
+On the start screen: 1, 2, 3 pick the starting order, G picks the next geometry preset, M ticks or unticks the "Sound" checkbox (unticked by default), Tab and the arrow keys move between the options, Enter starts.
 
 ### Options in the address
 
@@ -51,7 +51,8 @@ Add them after the file name, for example `downfall.html?order=54321&start=1`.
 | `seed` | Whole number for the random variant |
 | `geometry` | Name of a geometry preset: `diagram_3` or `best_estimate`. Without it, or with an unknown name, the default preset of the build is used. |
 | `start=1` | Skip the start screen |
-| `fast=1`, `debug=1`, `mute=1` | Start with fast mode, debug drawing or sound off |
+| `fast=1`, `debug=1` | Start with fast mode or debug drawing |
+| `sound=on` | Start with sound. It is heard from the first key press or click on, because browsers do not allow sound earlier. Without the option sound is off. The earlier `mute` option was removed. |
 | `speed` | Animation speed factor, 0.01 to 10. `speed=0.1` is slow motion. |
 | `dev=two_player` | Developer aid only: both players take turns on one screen, each seeing their own side, nothing hidden and no cover screen. It exists to look at the mirrored side and at the lock on the wheel the other player just turned. It is not the hot-seat mode of the plan. |
 
@@ -91,7 +92,7 @@ Sources are in `src/ui/`. The build (`scripts/build.js`) wraps every module in a
 | `settings.js` | Start settings, the options in the address, timer text (pure) |
 | `transform.js` | Board units to picture coordinates for one side: wheels, slots, chutes, tray, chip places, contact points (pure) |
 | `animation.js` | Engine events to animation steps and sound cues, and the animator that plays them against a copy of the board (pure) |
-| `sound.js` | WebAudio sounds made in code: click, tick, tray, win, lose |
+| `sound.js` | WebAudio sounds made in code: click, tick, tray, win, lose. Off until switched on. |
 | `render.js` | SVG drawing of one side |
 | `app.js`, `main.js` | Start screen, key handling, status panel, frame loop |
 
@@ -104,6 +105,7 @@ Choices made in the interface, where the plan was open:
 - The slot tolerance of the engine is an angle per wheel, shown by the debug drawing, so a chip can fall when its slot is drawn slightly off the contact point.
 - Start marks: each wheel has a white arrow that turns with it, and the frame has an orange outline that the arrow fills in the start position. With `arrowAngle` in the preset (`diagram_3`) both sit at the measured angle of the arrow on the wheel, otherwise at 12 o'clock. They are drawn next to the hub. For player 2's side the angle is mirrored, which is a guess: the rule sheet shows one side only.
 - The engine applies a key at once. The picture follows by replaying the engine's events (rotation in 1 degree sub-steps, chip moves), and speeds up when keys are held so that it does not fall behind.
+- Sound is off by default. While it is off the page creates no audio context and plays nothing. Switching it on (M, the checkbox on the start screen) creates the context in that key press or click.
 - Sounds: one click per key step, a soft tick for every chip that changes wheel on either side (the hidden chips are heard, as on the real game), a low double knock for the tray, and a win and a lose tune.
 - Chips: colour is not the only cue. Every chip shows its number, and the second colour of a player has an inner ring (blue solid and yellow ringed for player 1, green solid and white ringed for player 2).
 - In solo practice no wheel is ever locked. The lock drawing (hatching and a padlock) exists for the later modes and can be seen with `dev=two_player`.

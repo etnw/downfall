@@ -31,7 +31,7 @@
     <h2>Log</h2>
     <ol id="log"></ol>
     <footer>
-      <p>The far side carries hidden chips. You cannot see them, but you hear them change wheels.</p>
+      <p>The far side carries hidden chips. You cannot see them, but with the sound on (key M) you hear them change wheels.</p>
       <p id="geometry-note"></p>
     </footer>
   </aside>
@@ -51,6 +51,10 @@
     <fieldset id="geometry-fieldset">
       <legend>Geometry of the wheels (key G)</legend>
       <div id="geometry-options"></div>
+    </fieldset>
+    <fieldset>
+      <legend>Sound (key M)</legend>
+      <label><input type="checkbox" id="sound-option"> Sound: a click per step, a tick when a chip changes wheel. Off unless ticked.</label>
     </fieldset>
     <button id="start-button" type="button">Start <kbd>Enter</kbd></button>
     <p id="resume-hint" hidden><kbd>Esc</kbd> goes back to the running game.</p>

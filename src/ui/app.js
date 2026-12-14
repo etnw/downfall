@@ -42,7 +42,8 @@ export function createApp({ document, window, geometries }) {
   const svg = $('board');
   const sound = createSound(window);
   const settings = parseQuery(window.location.search);
-  sound.setMuted(settings.muted);
+  // From the address. The audio context waits for the first key press or click.
+  sound.setEnabled(settings.sound);
   // The preset in use: from the address when it names an embedded preset, else the default.
   let geometry = pickGeometry(geometries, settings.geometry);
   settings.geometry = geometry.name;
@@ -139,7 +140,12 @@ export function createApp({ document, window, geometries }) {
       $('geometry-options').appendChild(label);
     }
     $('geometry-fieldset').hidden = names.length < 2;
-    $('start-button').addEventListener('click', () => startFromScreen());
+    $('start-button').addEventListener('click', () => {
+      sound.unlock();
+      startFromScreen();
+    });
+    $('sound-option').checked = sound.enabled;
+    $('sound-option').addEventListener('change', (event) => setSound(event.target.checked));
     const hints = $('hints');
     for (const hint of KEY_HINTS) {
       const row = document.createElement('tr');
@@ -151,7 +157,7 @@ export function createApp({ document, window, geometries }) {
       const text = document.createElement('td');
       text.textContent = hint.text;
       if (hint.flag) {
-        // The current setting is written after the hint: (on) or (off).
+        // The current setting is written after the hint, for example (on) or (off).
         const state = document.createElement('strong');
         state.id = 'flag-' + hint.flag;
         text.appendChild(document.createTextNode(' '));
@@ -162,6 +168,14 @@ export function createApp({ document, window, geometries }) {
       hints.appendChild(row);
     }
     showGeometryNote(geometry.name);
+  }
+
+  // Sound on or off, from a key press or a click. Switching it on creates the
+  // audio context, which browsers only allow in a user action.
+  function setSound(on) {
+    sound.setEnabled(on, true);
+    settings.sound = sound.enabled;
+    $('sound-option').checked = sound.enabled;
   }
 
   // The start screen describes the preset that is ticked there.
@@ -208,6 +222,9 @@ export function createApp({ document, window, geometries }) {
         input.checked = true;
         input.focus();
       }
+    }
+    if ((event.key === 'm' || event.key === 'M') && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      setSound(!sound.enabled);
     }
     if ((event.key === 'g' || event.key === 'G') && !event.ctrlKey && !event.metaKey && !event.altKey) {
       // G ticks the next geometry preset.
@@ -379,9 +396,9 @@ export function createApp({ document, window, geometries }) {
       }
       case 'menu':
         return showStartScreen();
-      case 'mute':
-        sound.setMuted(!sound.muted);
-        return say(sound.muted ? 'Sound off.' : 'Sound on.');
+      case 'sound':
+        setSound(!sound.enabled);
+        return say(sound.enabled ? 'Sound on.' : 'Sound off.');
       case 'fast':
         ui.fast = !ui.fast;
         animator.fast = ui.fast;
@@ -396,7 +413,7 @@ export function createApp({ document, window, geometries }) {
   }
 
   function onKeyDown(event) {
-    // Sound may only start after a user action.
+    // Sound may only start in a user action. Does nothing while sound is off.
     sound.unlock();
     if (startScreenOpen()) return startScreenKey(event);
     const action = keyToAction(event, game.board.wheels.length);
@@ -427,7 +444,7 @@ export function createApp({ document, window, geometries }) {
     setText('status-wheel', wheel);
     const locked = lockedWheels();
     setText('status-locked', locked.length > 0 ? locked.join(', ') : isSolo() ? 'none (no lock in solo practice)' : 'none');
-    setText('flag-sound', sound.muted ? '(off)' : '(on)');
+    setText('flag-sound', sound.enabled ? 'sound on' : 'sound off');
     setText('flag-fast', ui.fast ? '(on)' : '(off)');
     setText('flag-debug', ui.debug ? '(on)' : '(off)');
   }
@@ -466,6 +483,9 @@ export function createApp({ document, window, geometries }) {
     },
     get idle() {
       return game !== null && animator.idle;
+    },
+    get soundOn() {
+      return sound.enabled;
     },
     get soundStarted() {
       return sound.started;
