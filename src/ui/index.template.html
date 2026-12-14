@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Downfall (Slotter): solo practice</title>
+<style>
+/*__CSS__*/
+</style>
+</head>
+<body>
+<main id="game">
+  <div id="board-wrap">
+    <svg id="board" role="img" aria-label="Your side of the board: five wheels, two chutes at the top and the tray at the bottom."></svg>
+  </div>
+  <aside id="panel">
+    <h1>Downfall <span>(Slotter)</span></h1>
+    <p id="status-setup"></p>
+    <dl id="status">
+      <div><dt>Turn</dt><dd id="status-turn">1</dd></div>
+      <div><dt>Time</dt><dd id="status-time">0:00</dd></div>
+      <div><dt>Tray</dt><dd id="status-tray">0 of 10</dd></div>
+      <div class="wide"><dt>Selected wheel</dt><dd id="status-wheel">none</dd></div>
+      <div class="wide"><dt>Locked wheels</dt><dd id="status-locked">none</dd></div>
+    </dl>
+    <p id="message" role="status" aria-live="polite"></p>
+    <h2>Your chips</h2>
+    <ul id="legend"></ul>
+    <h2>Keys</h2>
+    <table id="hints"></table>
+    <h2>Log</h2>
+    <ol id="log"></ol>
+    <footer>
+      <p>The far side carries hidden chips. You cannot see them, but you hear them change wheels.</p>
+      <p id="geometry-note"></p>
+    </footer>
+  </aside>
+</main>
+<div id="start" role="dialog" aria-modal="true" aria-labelledby="start-title" hidden>
+  <div id="start-box">
+    <h1 id="start-title">Downfall <span>(Slotter)</span></h1>
+    <p>Solo practice. Turn the wheels so that your ten chips fall from the two chutes, wheel by wheel, into the tray. In the standard rules each colour must arrive in the order 1, 2, 3, 4, 5. The far side of the frame carries hidden chips that turn with your wheels.</p>
+    <fieldset>
+      <legend>Starting order of the chips (keys 1, 2, 3)</legend>
+      <div id="order-options"></div>
+    </fieldset>
+    <fieldset>
+      <legend>Rules</legend>
+      <div id="variant-options"></div>
+    </fieldset>
+    <button id="start-button" type="button">Start <kbd>Enter</kbd></button>
+    <p id="resume-hint" hidden><kbd>Esc</kbd> goes back to the running game.</p>
+    <p class="small">In the game: keys 1 to 5 select a wheel, Left and Right turn it, Enter ends the turn. All keys are listed next to the board.</p>
+    <p class="small" id="geometry-note-start"></p>
+  </div>
+</div>
+<script type="application/json" id="geometry">__GEOMETRY_JSON__</script>
+<script>
+/*__JS__*/
+</script>
+</body>
+</html>
