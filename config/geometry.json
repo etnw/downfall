@@ -1,0 +1,38 @@
+{
+  "_comment": [
+    "Developer geometry for the Downfall engine (plan section 4.1). Not a player setting.",
+    "Angle convention: degrees, clockwise from 12 o'clock, as on a clock face (2 o'clock is 60, 10 o'clock is 300).",
+    "Wheel centres x and y, diameters and all contact angles are written for the view from player 1's side (x to the right, y downwards).",
+    "Player 2 sees the mirror image, so the engine mirrors every angle (a becomes 360 minus a) for that side.",
+    "Contact angles between linked wheels are derived from the centres and diameters. linkOverrides can replace them per link."
+  ],
+  "formatVersion": 1,
+  "default": "best_estimate",
+  "presets": {
+    "best_estimate": {
+      "status": "estimate",
+      "_comment": [
+        "PLACEHOLDER VALUES, NOT MEASURED. Nothing in this preset was checked against a physical copy of the game.",
+        "Diameters and centres are invented so that the linked wheels touch in the layout of the plan (wheel 1 top centre, 2 right, 3 left, 4 right, 5 bottom left, tray bottom right).",
+        "Start angles are all 0 (slot 1 at 12 o'clock). Side offsets are half a slot pitch per wheel (180, 60, 90, 45, 36), a fixed first guess taken from the hypothesis in plan section 4.2.",
+        "slotTolerance 8 is chosen so that every contact angle can be reached from a resting position with the 15 and 12 degree key steps. The real slot width is unknown.",
+        "Tune these numbers against the real game (plan section 7, point 1) before trusting any result that depends on them."
+      ],
+      "slotTolerance": 8,
+      "contactGapTolerance": 0.5,
+      "chuteWheel": 1,
+      "trayWheel": 5,
+      "chuteAngles": { "left": 300, "right": 60 },
+      "trayExitAngle": 120,
+      "wheels": [
+        { "id": 1, "diameter": 50, "x": 100, "y": 30, "startAngle": 0, "sideOffset": 180, "slotCount": 1, "keyStep": 15 },
+        { "id": 2, "diameter": 76, "x": 144.55, "y": 74.55, "startAngle": 0, "sideOffset": 60, "slotCount": 3, "keyStep": 15 },
+        { "id": 3, "diameter": 64, "x": 83.93, "y": 109.55, "startAngle": 0, "sideOffset": 90, "slotCount": 2, "keyStep": 15 },
+        { "id": 4, "diameter": 88, "x": 143.65, "y": 156.54, "startAngle": 0, "sideOffset": 45, "slotCount": 4, "keyStep": 15 },
+        { "id": 5, "diameter": 100, "x": 54.41, "y": 186.05, "startAngle": 0, "sideOffset": 36, "slotCount": 5, "keyStep": 12 }
+      ],
+      "links": [[1, 2], [2, 3], [2, 4], [3, 4], [3, 5], [4, 5]],
+      "linkOverrides": {}
+    }
+  }
+}
