@@ -2,7 +2,7 @@
 
 A computer version of the 1970s two-sided Milton Bradley board game Downfall (German: Slotter).
 
-Status: the engine (phase 1) and a playable solo game in one HTML file (phase 2, with the build-time geometry of phase 2b and the solo mode of phase 3) are built. The two-player modes and the computer opponent are not built yet, see "Not built yet".
+Status: the engine (phase 1), a playable solo game in one HTML file (phase 2, with the build-time geometry of phase 2b and the solo mode of phase 3) and the mode for two players side by side (phase 4) are built. The mode with a hidden side and the computer opponent are not built yet, see "Not built yet".
 
 Plan and rules research: [261214v12_downfall-rules-and-plan.md](261214v12_downfall-rules-and-plan.md). Earlier versions are in `_archive/`.
 
@@ -18,7 +18,25 @@ npm run build
 
 This writes `dist/downfall.html` (not kept in git). Open that file in a browser, for example by double click. It is one self-contained page: engine, interface, styles, sound and both geometry presets are inside, and it loads nothing else, so it runs offline.
 
-You play solo practice: your side of the frame with two chutes of five chips each. The far side carries hidden chips with their own two chutes. They are not drawn and cannot make you lose, but they turn with your wheels and, with the sound switched on, you hear them change wheels. On the start screen you choose the starting order (1-2-3-4-5, 5-4-3-2-1, or 5-5-3-3-1 and 4-4-2-2-1 with alternating colours) and the rules (standard, beginner, random loading order).
+The start screen offers the mode. "Solo practice" and "Two players, side by side" are built. "Two players, one side hidden (hot seat)" and "One player against the computer" are listed, greyed out and labelled "not built yet".
+
+In solo practice you play your side of the frame with two chutes of five chips each. The far side carries hidden chips with their own two chutes. They are not drawn and cannot make you lose, but they turn with your wheels and, with the sound switched on, you hear them change wheels. On the start screen you choose the starting order (1-2-3-4-5, 5-4-3-2-1, or 5-5-3-3-1 and 4-4-2-2-1 with alternating colours) and the rules (standard, beginner, random loading order).
+
+### Two players, side by side
+
+Tick "Two players, side by side" on the start screen (key P steps through the modes) and press Enter, or open `downfall.html?mode=side_by_side`. Add `&start=1` to skip the start screen.
+
+- Both sides are drawn at the same time: player 1 in the left half of the window, player 2 in the right half, each as its own player sees it. Player 2's side is the mirror image, so a wheel that sits on the right for player 1 sits on the left for player 2.
+- Nothing is hidden in this mode. Each board shows the ten chips of its own player, as the engine stores them: blue and yellow for player 1, green and white for player 2.
+- The wheels are shared. When the player to move turns wheel n, wheel n turns on both boards in the same animation, mirrored on the other board, and chips that change wheels on either board are shown. The selected wheel and the locked wheel are marked on both boards.
+- One keyboard, one set of keys. The keys always act for the player to move, so the waiting player cannot play. Enter ends the turn and passes the move. Right turns the wheel clockwise as the player to move sees it.
+- The board of the player to move has a bright border and the badge "to move", and the bar at the top says "Player 1 to move". The other board is slightly dimmed and carries the badge "waiting".
+- The top bar shows the turn number, the time, the selected wheel and the locked wheel. Each board shows its tray count. The bottom bar shows the message line, the last three log lines (they name the player) and the main keys. The full key list, the settings of the game and the geometry note are in the key list overlay, opened with H or ?.
+- The wheel the other player has just turned is greyed out with a padlock and cannot be selected. Pressing its key gives a message that says why. The exception of the rule sheet holds: when your last chip is in wheel 5, wheel 5 is not locked.
+- The game ends when a player has all ten chips in the tray in order (that player wins), or when a chip reaches the tray out of order (its owner loses, whoever turned the wheel). A banner over both boards says who won and why, for example "Player 2 wins. Player 1's blue chip 3 reached the tray before blue chip 2."
+- Options on the start screen: who starts (player 1, player 2, or random with an optional seed), the three-in-a-row limit (off by default) and the classic penalty (off by default). With the classic penalty the wheel the other player just turned can be turned, with a warning. A notice across the boards then says that the player misses the next turn, and says so again when the turn is missed.
+- Sound is the same as in solo practice and off by default: M switches it.
+- Window sizes: made for 1280x800, usable at 1024x640. In a portrait window the boards stay side by side and shrink. In a very narrow and tall window they are stacked, player 1 above player 2, when that gives the larger picture.
 
 ### Keys
 
@@ -36,8 +54,11 @@ You play solo practice: your side of the frame with two chutes of five chips eac
 | M | Sound on or off. Sound is off by default. The key list on the page shows "sound off" or "sound on". |
 | F | Fast mode: no animation |
 | D | Debug: contact points, slot tolerance and wheel angles |
+| H, ? | Show or hide the key list. While it is open the game takes no other key. Esc closes it too. |
 
-On the start screen: 1, 2, 3 pick the starting order, G picks the next geometry preset, M ticks or unticks the "Sound" checkbox (unticked by default), Tab and the arrow keys move between the options, Enter starts.
+The keys are the same in both modes. With two players they act for the player to move.
+
+On the start screen: P picks the next mode that is built, 1, 2, 3 pick the starting order, G picks the next geometry preset, M ticks or unticks the "Sound" checkbox (unticked by default), Tab and the arrow keys move between the options, Enter starts.
 
 ### Options in the address
 
@@ -45,16 +66,20 @@ Add them after the file name, for example `downfall.html?order=54321&start=1`.
 
 | Option | Meaning |
 |---|---|
+| `mode` | `solo` (default) or `side_by_side`. The names of modes that are not built are ignored. |
+| `first` | Two players: `1` (default), `2` or `random`. Who starts. |
+| `three=1` | Two players: three-in-a-row limit on (a player may not turn the same wheel in more than three turns in a row) |
+| `penalty=1` | Two players: classic penalty on |
 | `order` | `12345`, `54321` or `mixed` (also 1, 2, 3) |
 | `variant` | `standard`, `beginner` or `random` |
 | `chuteA=right` | Third starting order only: the 5-5-3-3-1 chute is the right one |
-| `seed` | Whole number for the random variant |
+| `seed` | Whole number for the random variant and for `first=random`. The same seed gives the same loading order and the same starting player. Without it a new seed is drawn for every game. |
 | `geometry` | Name of a geometry preset: `diagram_3` or `best_estimate`. Without it, or with an unknown name, the default preset of the build is used. |
 | `start=1` | Skip the start screen |
 | `fast=1`, `debug=1` | Start with fast mode or debug drawing |
 | `sound=on` | Start with sound. It is heard from the first key press or click on, because browsers do not allow sound earlier. Without the option sound is off. The earlier `mute` option was removed. |
 | `speed` | Animation speed factor, 0.01 to 10. `speed=0.1` is slow motion. |
-| `dev=two_player` | Developer aid only: both players take turns on one screen, each seeing their own side, nothing hidden and no cover screen. It exists to look at the mirrored side and at the greyed-out, locked wheel the other player just turned. It is not the hot-seat mode of the plan. |
+| `dev=two_player` | The old name of `mode=side_by_side`, kept as an alias. It used to be a developer view that showed one side at a time. |
 
 ### Geometry presets
 
@@ -77,10 +102,11 @@ What `diagram_3` knows and does not know:
 
 ### Not built yet
 
-- Two players side by side, two players with a hidden side and a cover screen, and the computer opponent (plan phases 4 to 6).
+- Two players with a hidden side and a cover screen, and the computer opponent (plan phases 5 and 6). Both are on the start screen as disabled entries.
 - The balance script (plan 4.2) and any tuning of the geometry.
-- The settings menu: three-in-a-row limit, classic penalty and the choice of chute A are engine options without a control on the page (chute A only through the address).
-- Touch and mouse control, a rules page, export of the game log from the page, a text description of the board for screen readers (plan phase 7). The page is keyboard only. Messages are announced through a live region, but the board itself is a picture.
+- The choice of chute A is an engine option without a control on the page (only through the address). The three-in-a-row limit and the classic penalty have controls for two players only: solo practice does not use them.
+- Export of the game log from the page. The log holds the starting player, the seed and the optional rules, but only the engine can write it out so far.
+- Touch and mouse control, a rules page, a text description of the board for screen readers (plan phase 7). The page is keyboard only. Messages are announced through a live region, but the board itself is a picture.
 
 ## Interface (phase 2)
 
@@ -94,7 +120,9 @@ Sources are in `src/ui/`. The build (`scripts/build.js`) wraps every module in a
 | `animation.js` | Engine events to animation steps and sound cues, and the animator that plays them against a copy of the board (pure) |
 | `sound.js` | WebAudio sounds made in code: click, tick, tray, win, lose. Off until switched on. |
 | `render.js` | SVG drawing of one side |
-| `app.js`, `main.js` | Start screen, key handling, status panel, frame loop |
+| `duo.js` | Two players side by side: where the two boards go for a window size, who a key belongs to, which board shows an engine event, the texts for the end of the game and the classic penalty (pure) |
+| `boardview.js` | One board on the page: one side with its title strip (player, colours, tray count, badge). Made once per side and reused. It has a `visible` flag (`setVisible`), which side by side leaves on. It is there for the later mode with a hidden side. |
+| `app.js`, `main.js` | Start screen, key handling, the solo layout and the layout for two players, key list overlay, frame loop |
 
 Choices made in the interface, where the plan was open:
 
@@ -108,7 +136,8 @@ Choices made in the interface, where the plan was open:
 - Sound is off by default. While it is off the page creates no audio context and plays nothing. Switching it on (M, the checkbox on the start screen) creates the context in that key press or click.
 - Sounds: one click per key step, a soft tick for every chip that changes wheel on either side (the hidden chips are heard, as on the real game), a low double knock for the tray, and a win and a lose tune.
 - Chips: colour is not the only cue. Every chip shows its number, and the second colour of a player has an inner ring (blue solid and yellow ringed for player 1, green solid and white ringed for player 2).
-- Locked wheel. The wheel the other player has just turned cannot be selected by the next player. It is drawn greyed out: a plain grey wheel with a grey outline and reduced contrast, and a small padlock under the hub so that it can be read without colour. Pressing its number key gives a message that says why it cannot be selected. The exception of the rule sheet holds: when your last chip is in wheel 5, wheel 5 is not locked. In solo practice no wheel is ever locked. The lock exists for the later modes and can be seen with `dev=two_player`.
+- Locked wheel. The wheel the other player has just turned cannot be selected by the next player. It is drawn greyed out: a plain grey wheel with a grey outline and reduced contrast, and a small padlock under the hub so that it can be read without colour. Pressing its number key gives a message that says why it cannot be selected. The exception of the rule sheet holds: when your last chip is in wheel 5, wheel 5 is not locked. In solo practice no wheel is ever locked. With two players the lock is drawn on both boards, because the wheel is shared.
+- Two players, choices made here: the lose tune is played once when a chip leaves out of order and the win tune once when a player finishes, whoever it is. A random starting player is drawn by the page from the seed, and the engine gets the drawn player, so the exported log stores who really started. The log lines carry the turn that is on screen.
 
 ### Checks
 
@@ -120,7 +149,7 @@ npm run screenshot -- /some/output/directory [preset]
 
 `npm test` also runs tests of the build (the page is self-contained and holds the geometry values), of the pure interface logic, and of the shipped geometry (a greedy planner in `scripts/solver.js` walks chips to the tray with the keys of the game, so both presets are known to be playable and winnable).
 
-`npm run screenshot` is a developer check of the built page in a real browser. It needs Playwright with Chromium on the machine (it is not a dependency of this project and is not installed by it). It opens `dist/downfall.html`, plays scripted games by key presses, saves screenshots (default directory: `downfall-screenshots` in the system temp directory) and fails on any browser console error. It checks the default preset, or the preset named as second argument, for example `npm run screenshot -- /some/output/directory best_estimate`.
+`npm run screenshot` is a developer check of the built page in a real browser. It needs Playwright with Chromium on the machine (it is not a dependency of this project and is not installed by it). It opens `dist/downfall.html`, plays scripted games by key presses in solo practice and with two players side by side, saves screenshots (default directory: `downfall-screenshots` in the system temp directory) and fails on any browser console error. It checks the default preset, or the preset named as second argument, for example `npm run screenshot -- /some/output/directory best_estimate`.
 
 ## Engine (phase 1)
 
@@ -181,7 +210,7 @@ const copy = replay(game.exportJSON());
 | `rules.js` | Legal wheels, wheel 5 exception, three-in-a-row limit, classic penalty, tray order, win and loss |
 | `game.js` | `Game` and `createGame` (turn flow, events, `undo`, `redo`, `undoMove`, `redoMove`, `exportLog`, `exportJSON`), `replay` |
 
-`createGame` options: `geometry` (one preset, required), `geometryName`, `mode` (`two_player` or `solo`), `variant` (`standard`, `beginner`, `random`), `startingOrder`, `chuteA` (`left` or `right`), `seed` or `rng` (random variant), `randomPerPlayer`, `firstPlayer`, `threeInARowLimit` and `classicPenalty` (both off by default).
+`createGame` options: `geometry` (one preset, required), `geometryName`, `mode` (`two_player` or `solo`), `variant` (`standard`, `beginner`, `random`), `startingOrder`, `chuteA` (`left` or `right`), `seed` or `rng` (random variant), `randomPerPlayer`, `firstPlayer` (1 or 2, the starting player, stored in the exported log so that a replay is exact; solo always starts with player 1), `threeInARowLimit` and `classicPenalty` (both off by default).
 
 Every action returns `{ ok, reason, events }`. Events: `wheel_selected`, `wheel_rotated` (one per 1 degree sub-step), `chip_moved` (from, to, side, owner), `chip_in_tray`, `note` (solo: ghost chip out of order), `loss`, `win`, `penalty`, `turn_skipped`, `turn_ended`, `turn_started`, `undo`. `game.on(listener)` delivers them as they happen.
 
