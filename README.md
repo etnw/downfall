@@ -2,7 +2,7 @@
 
 A computer version of the 1970s two-sided Milton Bradley board game Downfall (German: Slotter).
 
-Status: the engine (phase 1), a playable solo game in one HTML file (phase 2, with the build-time geometry of phase 2b and the solo mode of phase 3) and the mode for two players side by side (phase 4) are built. The mode with a hidden side and the computer opponent are not built yet, see "Not built yet".
+Status: the engine (phase 1), a playable solo game in one HTML file (phase 2, with the build-time geometry of phase 2b and the solo mode of phase 3) the mode for two players side by side (phase 4) and the mode for two players with a hidden side (phase 5, hot seat) are built. The computer opponent is not built yet, see "Not built yet".
 
 Plan and rules research: [261214v14_downfall-rules-and-plan.md](261214v14_downfall-rules-and-plan.md). Earlier versions are in `_archive/`.
 
@@ -18,7 +18,7 @@ npm run build
 
 This writes `dist/downfall.html` (not kept in git). Open that file in a browser, for example by double click. It is one self-contained page: engine, interface, styles, sound and both geometry presets are inside, and it loads nothing else, so it runs offline.
 
-The start screen offers the mode. "Solo practice" and "Two players, side by side" are built. "Two players, one side hidden (hot seat)" and "One player against the computer" are listed, greyed out and labelled "not built yet".
+The start screen offers the mode. "Solo practice", "Two players, side by side" and "Two players, one hidden" are built. "One player against the computer" is listed, greyed out and labelled "not built yet".
 
 In solo practice you play your side of the frame with two chutes of five chips each. The far side carries hidden chips with their own two chutes. They are not drawn and cannot make you lose, but they turn with your wheels and, with the sound switched on, you hear them change wheels. On the start screen you choose the starting order (1-2-3-4-5, 5-4-3-2-1, or 5-5-3-3-1 and 4-4-2-2-1 with alternating colours) and the rules (standard, beginner, random loading order).
 
@@ -38,6 +38,38 @@ Tick "Two players, side by side" on the start screen (key P steps through the mo
 - Sound is the same as in solo practice and off by default: M switches it.
 - Window sizes: made for 1280x800, usable at 1024x640. In a portrait window the boards stay side by side and shrink. In a very narrow and tall window they are stacked, player 1 above player 2, when that gives the larger picture.
 
+### Two players, one hidden (hot seat)
+
+Tick "Two players, one hidden" on the start screen (key P steps through the modes) and press Enter, or open `downfall.html?mode=hot_seat`. Add `&start=1` to skip the start screen. The options are the same as side by side (starting order, rules, geometry preset, sound, who starts, three-in-a-row limit, classic penalty), plus "Allow full undo", see "Analysis mode" below.
+
+Two players share one screen and one keyboard and take turns at it. While one player plays, only that player's own side is in the page.
+
+The cover:
+
+- Between the turns the window shows a cover and nothing else: "Player 2, it is your turn. Press Space when only you are looking." The board, the status, the message line and the log are taken out of the page, not just covered.
+- Space takes the cover away. It must be a fresh key press, at least 400 milliseconds after the cover went up. A key that is still held down (Enter from the end of the turn, an arrow, Space itself) does nothing. Behind the cover only Space, H (key list) and N or Esc (start screen) work.
+- The game starts behind the cover for the player who starts. A restart (R) goes behind the cover of the player who starts. N or Esc puts the cover up before the start screen opens, so no board is left behind the start screen.
+- With the classic penalty a player can move twice in a row, because the other one misses a turn. Then there is no cover in between: the same player keeps the board.
+
+What the player who is looking sees and hears:
+
+- The own side as large as the window allows: the wheels, the own ten chips, the own tray. In the column next to it: who is to move, turn, time, the own tray count, the selected wheel, the locked wheel, a message line, a log and the main keys. H opens the full key list.
+- The other player's last turn, played out on the own side when the cover goes away: the wheel turns as it turned, own chips that it carried along fall, and the log says "player 1 turned wheel 3 by 24 degrees clockwise (as you see it)". The wheels are shared, so this is what the player would have seen across the real game. The wheel the other player turned is greyed out, as in side by side.
+- Own chips by name: "your blue 3 fell from wheel 2 to wheel 3", "your blue 1 is in the tray (1 of 10)".
+- Of the other side only this: "a chip on the far side changed wheels", once for every chip that changes place there, whether it leaves a chute, changes wheels or reaches the tray. With the sound on each one is the same tick, also for the tray. No chip number, colour, wheel or tray count of the other side is shown, said or written anywhere in the page, and the other side is not drawn.
+- The classic penalty and a missed turn are announced to both players. They are not hidden: they follow from which wheels were turned.
+- When the game is over both sides are shown next to each other, with a banner that says who won and why.
+
+Undo in this mode:
+
+- Z and Shift+Z work inside the running turn only: back to the start of your own turn. They never take back the end of a turn, because the turn before it belongs to the other player. Y and Shift+Y redo what was undone.
+- A step that is undone is taken back on the far side too. So within a turn a player can try a turn of the wheel, hear whether a chip moved on the far side and take it back. The real game has no take-backs: agree between the players whether Z is used.
+- Once the game is over and both sides were shown there is no undo. R restarts.
+
+Analysis mode ("Allow full undo (analysis, reveals hidden information)" on the start screen, or `analysis=1` in the address, off by default): Z, Shift+Z, Y and Shift+Y work through the whole game as in the other modes. The cover and the column next to the board then carry the note "Analysis mode: hidden information may be revealed (full undo is on)." When undo or redo crosses the end of a turn, the cover goes up for the player who is then to move. A finished game can be stepped back.
+
+Limits of the mode: it hides what is on the screen. It cannot stop the other player from looking, and the browser console still gives access to the whole game.
+
 ### Keys
 
 | Key | Action |
@@ -55,8 +87,9 @@ Tick "Two players, side by side" on the start screen (key P steps through the mo
 | F | Fast mode: no animation |
 | D | Debug: contact points, slot tolerance and wheel angles |
 | H, ? | Show or hide the key list. While it is open the game takes no other key. Esc closes it too. |
+| Space | Two players, one hidden: take the cover away |
 
-The keys are the same in both modes. With two players they act for the player to move.
+The keys are the same in all modes. With two players they act for the player to move. With one side hidden, undo stays inside the running turn unless analysis mode is on.
 
 On the start screen: P picks the next mode that is built, 1, 2, 3 pick the starting order, G picks the next geometry preset, M ticks or unticks the "Sound" checkbox (unticked by default), Tab and the arrow keys move between the options, Enter starts.
 
@@ -66,7 +99,8 @@ Add them after the file name, for example `downfall.html?order=54321&start=1`.
 
 | Option | Meaning |
 |---|---|
-| `mode` | `solo` (default) or `side_by_side`. The names of modes that are not built are ignored. |
+| `mode` | `solo` (default), `side_by_side` or `hot_seat` (two players, one hidden). The names of modes that are not built are ignored. |
+| `analysis=1` | Two players, one hidden: allow full undo (analysis mode, reveals hidden information) |
 | `first` | Two players: `1` (default), `2` or `random`. Who starts. |
 | `three=1` | Two players: three-in-a-row limit on (a player may not turn the same wheel in more than three turns in a row) |
 | `penalty=1` | Two players: classic penalty on |
@@ -102,7 +136,7 @@ What `diagram_3` knows and does not know:
 
 ### Not built yet
 
-- Two players with a hidden side and a cover screen, and the computer opponent (plan phases 5 and 6). Both are on the start screen as disabled entries.
+- The computer opponent (plan phase 6). It is on the start screen as a disabled entry.
 - The balance script (plan 4.2) and any tuning of the geometry.
 - The choice of chute A is an engine option without a control on the page (only through the address). The three-in-a-row limit and the classic penalty have controls for two players only: solo practice does not use them.
 - Export of the game log from the page. The log holds the starting player, the seed and the optional rules, but only the engine can write it out so far.
@@ -121,8 +155,10 @@ Sources are in `src/ui/`. The build (`scripts/build.js`) wraps every module in a
 | `sound.js` | WebAudio sounds made in code: click, tick, tray, win, lose. Off until switched on. |
 | `render.js` | SVG drawing of one side |
 | `duo.js` | Two players side by side: where the two boards go for a window size, who a key belongs to, which board shows an engine event, the texts for the end of the game and the classic penalty (pure) |
-| `boardview.js` | One board on the page: one side with its title strip (player, colours, tray count, badge). Made once per side and reused. It has a `visible` flag (`setVisible`), which side by side leaves on. It is there for the later mode with a hidden side. |
-| `app.js`, `main.js` | Start screen, key handling, the solo layout and the layout for two players, key list overlay, frame loop |
+| `boardview.js` | One board on the page: one side with its title strip (player, colours, tray count, badge). Made once per side and reused by both modes for two players. It has a `visible` flag (`setVisible`). Switched off, a board holds no drawing, no sample chips and no tray count: they are removed, not hidden by a style. |
+| `hotseat.js` | Two players, one hidden: what a player may be told about an engine event (a chip event of the other side is reduced to the fact that it happened, before any text is made), the lines for the log, the status of the player who is looking, the cover as a small state machine, the undo limit, the place of a single board (pure) |
+| `hotseatview.js` | The page of that mode: the cover, one board with the status column, both boards at the end. What is hidden is taken out of the page. |
+| `app.js`, `main.js` | Start screen, key handling, the solo layout, the layout for two players side by side, the mode with a hidden side, key list overlay, frame loop |
 
 Choices made in the interface, where the plan was open:
 
@@ -137,6 +173,7 @@ Choices made in the interface, where the plan was open:
 - Sounds: one click per key step, a soft tick for every chip that changes wheel on either side (the hidden chips are heard, as on the real game), a low double knock for the tray, and a win and a lose tune.
 - Chips: colour is not the only cue. Every chip shows its number, and the second colour of a player has an inner ring (blue solid and yellow ringed for player 1, green solid and white ringed for player 2).
 - Locked wheel. The wheel the other player has just turned cannot be selected by the next player. It is drawn greyed out: a plain grey wheel with a grey outline and reduced contrast, and a small padlock under the hub so that it can be read without colour. Pressing its number key gives a message that says why it cannot be selected. The exception of the rule sheet holds: when your last chip is in wheel 5, wheel 5 is not locked. In solo practice no wheel is ever locked. With two players the lock is drawn on both boards, because the wheel is shared.
+- Two players, one hidden, choices made here. The plan asked for a cover between turns and the own side only. Added here: Space as the cover key with the 400 millisecond delay; the other player's turn is played out on the own side after the cover, because the player could not watch it; a chip of the other side that reaches the tray sounds like any other far chip (a tick), so the sound does not give away the tray; the player who is looking hears the win tune or the lose tune from the own point of view; the clock stands still while the cover is up; each player has an own log.
 - Two players, choices made here: the lose tune is played once when a chip leaves out of order and the win tune once when a player finishes, whoever it is. A random starting player is drawn by the page from the seed, and the engine gets the drawn player, so the exported log stores who really started. The log lines carry the turn that is on screen.
 
 ### Checks
@@ -147,9 +184,9 @@ npm run build
 npm run screenshot -- /some/output/directory [preset]
 ```
 
-`npm test` also runs tests of the build (the page is self-contained and holds the geometry values), of the pure interface logic, and of the shipped geometry (a greedy planner in `scripts/solver.js` walks chips to the tray with the keys of the game, so both presets are known to be playable and winnable).
+`npm test` also runs tests of the build (the page is self-contained and holds the geometry values), of the pure interface logic, of the mode with a hidden side (`test/hotseat.test.js`: scripted games in which no line and no page element for a player may hold anything of the other side; the page elements run against a small stand-in document, `test/fake-dom.js`), and of the shipped geometry (a greedy planner in `scripts/solver.js` walks chips to the tray with the keys of the game, so both presets are known to be playable and winnable).
 
-`npm run screenshot` is a developer check of the built page in a real browser. It needs Playwright with Chromium on the machine (it is not a dependency of this project and is not installed by it). It opens `dist/downfall.html`, plays scripted games by key presses in solo practice and with two players side by side, saves screenshots (default directory: `downfall-screenshots` in the system temp directory) and fails on any browser console error. It checks the default preset, or the preset named as second argument, for example `npm run screenshot -- /some/output/directory best_estimate`.
+`npm run screenshot` is a developer check of the built page in a real browser. It needs Playwright with Chromium on the machine (it is not a dependency of this project and is not installed by it). It opens `dist/downfall.html`, plays scripted games by key presses in solo practice, with two players side by side and with two players and a hidden side, saves screenshots (default directory: `downfall-screenshots` in the system temp directory) and fails on any browser console error. It checks the default preset, or the preset named as second argument, for example `npm run screenshot -- /some/output/directory best_estimate`.
 
 ## Engine (phase 1)
 
