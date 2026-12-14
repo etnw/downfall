@@ -1,0 +1,256 @@
+// Developer check of the built page in a real browser (Chromium via Playwright).
+//
+//   npm run build && npm run screenshot [output directory]
+//
+// Opens dist/downfall.html, plays scripted games with simulated key presses,
+// saves screenshots and fails on any browser console error or failed check.
+// The key sequences are planned at run time by scripts/solver.js from
+// config/geometry.json, so they follow the geometry.
+// Playwright is not a dependency of this project: it must be installed on the
+// machine (the script only needs require('playwright') to work).
+
+import { createRequire } from 'node:module';
+import { existsSync, mkdirSync } from 'node:fs';
+import { resolve, join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { pathToFileURL } from 'node:url';
+import { createGame } from '../src/engine/game.js';
+import { loadPreset } from '../src/engine/load-node.js';
+import { keysToTray } from './solver.js';
+import { OUTPUT } from './build.js';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+
+const outDir = resolve(process.argv[2] || process.env.DOWNFALL_SHOTS || join(tmpdir(), 'downfall-screenshots'));
+const pageUrl = pathToFileURL(OUTPUT).href;
+const problems = [];
+
+function check(condition, text) {
+  if (condition) console.log('ok    ' + text);
+  else {
+    console.log('FAIL  ' + text);
+    problems.push(text);
+  }
+}
+
+function plan(options, count, keepOrder) {
+  const { name, preset } = loadPreset();
+  const game = createGame({ geometry: preset, geometryName: name, mode: 'solo', ...options });
+  return keysToTray(game, count, { keepOrder });
+}
+
+async function main() {
+  if (!existsSync(OUTPUT)) throw new Error('dist/downfall.html is missing: run "npm run build" first');
+  mkdirSync(outDir, { recursive: true });
+  const browser = await chromium.launch();
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+  const page = await context.newPage();
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') problems.push('console error: ' + msg.text());
+  });
+  page.on('pageerror', (err) => problems.push('page error: ' + err.message));
+  page.on('request', (request) => {
+    if (!request.url().startsWith('file:')) problems.push('network request: ' + request.url());
+  });
+
+  const shot = async (name) => {
+    await page.screenshot({ path: join(outDir, name + '.png') });
+    console.log('shot  ' + join(outDir, name + '.png'));
+  };
+  const idle = () => page.waitForFunction(() => window.Downfall && window.Downfall.idle, null, { timeout: 30000 });
+  const press = async (keys) => {
+    for (const key of keys) await page.keyboard.press(key);
+    await idle();
+    // One more frame, so the panel shows the final state.
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  };
+  const info = () => page.evaluate(() => {
+    const d = window.Downfall;
+    const state = d.game.state;
+    return {
+      tray: state.sides[0].tray.length,
+      turn: state.turnNumber,
+      selected: state.selected,
+      result: state.result,
+      history: d.game.history.length,
+      wheels: state.wheels,
+      // The picture on screen must equal the engine state when nothing moves.
+      viewMatches: JSON.stringify(d.view.wheels) === JSON.stringify(state.wheels)
+        && JSON.stringify(d.view.sides) === JSON.stringify(state.sides.map((s) => ({ chutes: s.chutes, slots: s.slots, tray: s.tray }))),
+      message: document.getElementById('message').textContent,
+      startOpen: !document.getElementById('start').hidden,
+      soundStarted: d.soundStarted,
+    };
+  });
+
+  // 1. Start screen.
+  await page.goto(pageUrl);
+  await page.waitForFunction(() => window.Downfall);
+  await shot('01-start-screen');
+  check(await page.evaluate(() => !document.getElementById('start').hidden), 'the start screen is shown first');
+  check(await page.evaluate(() => window.Downfall.soundStarted === false), 'no audio context before the first key press');
+  await page.keyboard.press('2');
+  check(await page.evaluate(() => document.querySelector('input[name="order"]:checked').value === '5-4-3-2-1'), 'key 2 picks the order 5-4-3-2-1 on the start screen');
+  await page.keyboard.press('1');
+  await page.keyboard.press('Enter');
+  await idle();
+  let s = await info();
+  check(!s.startOpen && s.turn === 1 && s.tray === 0, 'Enter starts a solo game');
+  check(s.soundStarted, 'the audio context exists after the first key press');
+  check(await page.evaluate(() => window.Downfall.game.setup.startingOrder === '1-2-3-4-5' && window.Downfall.game.rules.mode === 'solo'), 'default order 1-2-3-4-5, solo mode');
+  check(await page.evaluate(() => document.querySelectorAll('#board .chip').length === 10), 'ten chips are drawn (own side only)');
+  await shot('02-game-start');
+
+  // 2. Debug drawing.
+  await press(['d']);
+  await shot('03-debug-contact-points');
+  check(await page.evaluate(() => document.querySelector('#board .debug').getAttribute('visibility') === 'visible'), 'D shows the debug layer');
+  await press(['d']);
+
+  // 3. Select a wheel, refuse a second wheel in the same turn.
+  await press(['3']);
+  s = await info();
+  check(s.selected === 3 && await page.evaluate(() => document.querySelectorAll('#board .wheel.selected').length === 1), 'key 3 selects wheel 3 and marks it');
+  await press(['ArrowRight']);
+  s = await info();
+  check(s.wheels[2] === 15, 'Right turns wheel 3 by its key step of 15 degrees');
+  await press(['5']);
+  s = await info();
+  check(s.selected === 3 && /already turned/.test(s.message), 'another wheel is refused until the turn ends, with a message');
+  await shot('04-wheel-selected');
+  await press(['ArrowLeft', 'Enter', '5', 'ArrowRight']);
+  s = await info();
+  check(s.wheels[4] === 12 && s.turn === 2, 'Enter ends the turn, wheel 5 turns by 12 degrees');
+  await press(['z', 'z', 'z', 'z', 'z', 'z', 'z']);
+  s = await info();
+  check(s.history === 0 && s.turn === 1 && s.wheels.every((a) => a === 0), 'Z undoes back to the start of the game');
+  await press(['z']);
+  s = await info();
+  check(/Nothing to undo/.test(s.message), 'undo at the start gives a message');
+  await press(['Shift+Z', 'Shift+Z', 'Shift+Z']);
+  s = await info();
+  check(s.history === 3 && s.wheels[2] === 0 && s.selected === 3, 'Shift+Z redoes');
+  await press(['r']);
+  s = await info();
+  check(s.history === 3 && /again/.test(s.message), 'R asks once before dropping a running game');
+  await press(['r']);
+  s = await info();
+  check(s.history === 0 && s.turn === 1, 'a second R restarts');
+
+  // 4. Walk the first chip to the tray, animated (not in fast mode).
+  const win = plan({}, 10, true);
+  check(win.trayCount === 10, 'the planner finds a full standard game for this geometry (' + win.keys.length + ' key presses)');
+  const firstChip = plan({}, 1, true).keys;
+  // A picture of a chip on its way, in slow motion: stop at the first key that drops one.
+  await page.goto(pageUrl + '?start=1&speed=0.05');
+  await page.waitForFunction(() => window.Downfall && window.Downfall.game);
+  let dropAt = -1;
+  for (let i = 0; i < firstChip.length && dropAt < 0; i++) {
+    await page.keyboard.press(firstChip[i]);
+    if (await page.evaluate(() => window.Downfall.game.state.sides[0].slots[0][0] !== null)) dropAt = i;
+  }
+  await page.waitForFunction(() => window.Downfall.view.transit !== null && window.Downfall.view.transit.t > 0.35, null, { timeout: 30000 });
+  check(await page.evaluate(() => window.Downfall.view.transit !== null), 'a chip is drawn on its way between two places (slow motion)');
+  await shot('05-chip-leaving-chute');
+  // Back to normal speed for the whole walk.
+  await page.goto(pageUrl + '?start=1');
+  await page.waitForFunction(() => window.Downfall && window.Downfall.game);
+  const before = Date.now();
+  await press(firstChip);
+  s = await info();
+  check(s.tray === 1 && s.result === null && s.viewMatches, 'the first chip was walked to the tray by key presses (' + firstChip.length + ' presses, animated, ' + (Date.now() - before) + ' ms)');
+  check(/in the tray/.test(s.message), 'the message line reports the chip in the tray');
+  await shot('06-first-chip-in-tray');
+
+  // 5. Fast mode, the rest of the game, mid-game pictures, win.
+  await press(['f']);
+  const rest = win.keys.slice(firstChip.length);
+  const half = Math.floor(rest.length / 2);
+  await press(rest.slice(0, half));
+  s = await info();
+  check(s.viewMatches, 'the picture equals the engine state in mid-game');
+  await shot('07-mid-game');
+  // Go on until a chip sits on one of the three lower wheels, with the debug layer on.
+  let at = half;
+  const lowChip = () => page.evaluate(() => window.Downfall.game.state.sides[0].slots.slice(2).some((slots) => slots.some((id) => id !== null)));
+  while (at < rest.length && !(await lowChip())) await page.keyboard.press(rest[at++]);
+  await press(['d']);
+  check(await lowChip(), 'a chip sits in a lower wheel');
+  await shot('08-chip-in-lower-wheel-debug');
+  await press(['d']);
+  await press(rest.slice(at));
+  s = await info();
+  check(s.tray === 10 && s.result && s.result.winner === 1 && s.result.reason === 'finished', 'the full game ends with a win');
+  check(await page.evaluate(() => document.querySelector('#board .banner').getAttribute('visibility') === 'visible'), 'the win banner is shown');
+  await shot('09-win');
+  let audio = await page.evaluate(() => window.Downfall.soundStats);
+  check(audio.lastError === null, 'no sound failed to start' + (audio.lastError ? ': ' + audio.lastError : ''));
+  check(audio.played.click > 0 && audio.played.tick > 0 && audio.played.tray > 0 && audio.played.win === 1, 'click, tick, tray and win sounds were started (' + JSON.stringify(audio.played) + ')');
+  await press(['z']);
+  s = await info();
+  check(s.result === null && s.tray === 9, 'undo steps back out of a finished game');
+  check(await page.evaluate(() => document.querySelector('#board .banner').getAttribute('visibility') === 'hidden'), 'the banner is gone after undo');
+
+  // 6. Loss: reverse order, the first chip to arrive is a 5.
+  await page.goto(pageUrl + '?order=54321&start=1&fast=1');
+  await page.waitForFunction(() => window.Downfall && window.Downfall.game);
+  const lose = plan({ startingOrder: '5-4-3-2-1' }, 1, false).keys;
+  await press(lose);
+  s = await info();
+  check(s.result && s.result.loser === 1 && s.result.reason === 'wrong_order', 'order 5-4-3-2-1: a 5 in the tray first loses the game');
+  await shot('10-loss');
+  audio = await page.evaluate(() => window.Downfall.soundStats);
+  check(audio.lastError === null && audio.played.lose === 1 && !audio.played.win, 'the lose sound was started, once');
+  await press(['z', 'm']);
+  const clicks = audio.played.click;
+  await press(['ArrowLeft']);
+  audio = await page.evaluate(() => window.Downfall.soundStats);
+  check(audio.played.click === clicks, 'M mutes: a turn makes no sound');
+  // Sound on again, and two steps forward: the same chip falls out of order again.
+  await press(['m', 'ArrowRight', 'ArrowRight']);
+  audio = await page.evaluate(() => window.Downfall.soundStats);
+  check(audio.played.click > clicks && audio.played.lose === 2, 'M again: sound is back');
+  await press(['ArrowRight']);
+  s = await info();
+  check(/game is over/.test(s.message), 'keys after the end are refused with a message');
+
+  // 7. Third starting order and the beginner variant from the query string.
+  await page.goto(pageUrl + '?order=mixed&variant=beginner&start=1&fast=1');
+  await page.waitForFunction(() => window.Downfall && window.Downfall.game);
+  check(await page.evaluate(() => window.Downfall.game.setup.startingOrder === '5-5-3-3-1/4-4-2-2-1' && window.Downfall.game.rules.variant === 'beginner'), 'query string picks the third order and the beginner variant');
+  await press(['1']);
+  await shot('11-mixed-order');
+
+  // 8. Locked wheel (developer view with two players, the only place a lock exists so far).
+  await page.goto(pageUrl + '?dev=two_player&start=1&fast=1');
+  await page.waitForFunction(() => window.Downfall && window.Downfall.game);
+  await press(['4', 'ArrowRight', 'ArrowLeft', 'Enter', '4']);
+  s = await info();
+  check(/locked/.test(s.message) && s.selected === null, 'two players: the wheel the other player just turned is refused');
+  check(await page.evaluate(() => document.querySelectorAll('#board .wheel.locked').length === 1), 'the locked wheel is marked');
+  await shot('12-locked-wheel-dev-view');
+
+  // 9. Other window sizes.
+  await page.setViewportSize({ width: 1024, height: 640 });
+  await page.goto(pageUrl + '?start=1&fast=1');
+  await page.waitForFunction(() => window.Downfall && window.Downfall.game);
+  await press(['2']);
+  await shot('13-small-window');
+  await page.setViewportSize({ width: 700, height: 900 });
+  await press(['ArrowRight']);
+  await shot('14-narrow-window');
+
+  await browser.close();
+  if (problems.length > 0) {
+    console.log('\n' + problems.length + ' problem(s):');
+    for (const p of problems) console.log('  ' + p);
+    process.exit(1);
+  }
+  console.log('\nall checks passed, no console errors, screenshots in ' + outDir);
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
