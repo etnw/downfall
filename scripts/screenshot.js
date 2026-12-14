@@ -4,6 +4,8 @@
 //
 // Opens dist/downfall.html, plays scripted games with simulated key presses,
 // saves screenshots and fails on any browser console error or failed check.
+// The modes: solo practice, two players side by side, two players with a
+// hidden side, and one player against the computer.
 // The key sequences are planned at run time by scripts/solver.js from
 // config/geometry.json, so they follow the geometry. Without a preset name
 // the default preset is checked; with one, the page is opened with that preset
@@ -421,20 +423,23 @@ async function main() {
     twoDisabled: document.getElementById('two-player-fieldset').disabled,
     sound: document.getElementById('sound-option').checked,
   }));
-  check(startInfo.modes.map((m) => m.value).join() === 'solo,side_by_side,hot_seat,computer', 'the start screen lists four modes');
+  check(startInfo.modes.map((m) => m.value).join() === 'solo,side_by_side,hot_seat,vs_computer', 'the start screen lists four modes');
   check(startInfo.modes.filter((m) => m.checked).map((m) => m.value).join() === 'side_by_side', 'mode=side_by_side in the address ticks "Two players, side by side"');
-  // Changed with phase 5: the mode with a hidden side is built, only the computer opponent is still disabled.
-  check(startInfo.modes.filter((m) => m.disabled).map((m) => m.value).join() === 'computer' && startInfo.modes.filter((m) => m.disabled).every((m) => /not built yet/.test(m.text)), 'the computer opponent is shown, disabled, labelled "not built yet"');
+  // Changed with phase 6: the computer opponent is built, so no mode is disabled any more.
+  check(startInfo.modes.every((m) => !m.disabled && !/not built yet/.test(m.text)), 'all four modes can be chosen, none is labelled "not built yet"');
   check(startInfo.first === '1' && !startInfo.three && !startInfo.penalty && !startInfo.twoDisabled && !startInfo.sound, 'two players: player 1 starts, three-in-a-row limit, classic penalty and sound are off by default');
   await shot('20-duo-start-screen');
   // Changed with phase 5: P now also stops at the mode with a hidden side.
   check(await page.evaluate(() => document.getElementById('analysis-option').disabled && !document.getElementById('analysis-option').checked), 'side by side: the option for full undo is greyed out');
   await page.keyboard.press('p');
   check(await page.evaluate(() => document.querySelector('input[name="mode"]:checked').value === 'hot_seat' && !document.getElementById('two-player-fieldset').disabled && !document.getElementById('analysis-option').disabled), 'key P ticks two players with one hidden: the options for two players stay, full undo can be ticked');
+  // Changed with phase 6: P now also stops at the game against the computer.
   await page.keyboard.press('p');
-  check(await page.evaluate(() => document.querySelector('input[name="mode"]:checked').value === 'solo' && document.getElementById('two-player-fieldset').disabled), 'key P again ticks solo practice, which greys out the options for two players');
+  check(await page.evaluate(() => document.querySelector('input[name="mode"]:checked').value === 'vs_computer' && !document.getElementById('two-player-fieldset').disabled && !document.getElementById('computer-fieldset').disabled), 'key P again ticks one player against the computer, with its own options');
   await page.keyboard.press('p');
-  check(await page.evaluate(() => document.querySelector('input[name="mode"]:checked').value === 'side_by_side' && !document.getElementById('two-player-fieldset').disabled), 'key P again ticks two players side by side (the mode that is not built is skipped)');
+  check(await page.evaluate(() => document.querySelector('input[name="mode"]:checked').value === 'solo' && document.getElementById('two-player-fieldset').disabled && document.getElementById('computer-fieldset').disabled), 'key P again ticks solo practice, which greys out the options for two players and for the computer');
+  await page.keyboard.press('p');
+  check(await page.evaluate(() => document.querySelector('input[name="mode"]:checked').value === 'side_by_side' && !document.getElementById('two-player-fieldset').disabled && document.getElementById('computer-fieldset').disabled), 'key P again ticks two players side by side');
   // Typing a seed does not trigger the number shortcuts of the start screen.
   await page.click('#seed-option');
   await page.keyboard.type('2');
@@ -896,7 +901,8 @@ async function main() {
   }));
   const hotEntry = hotStart.modes.find((m) => m.value === 'hot_seat');
   check(hotEntry.checked && !hotEntry.disabled && /^Two players, one hidden/.test(hotEntry.text) && !/not built/.test(hotEntry.text), 'mode=hot_seat ticks the entry "' + hotEntry.text + '", which is enabled');
-  check(hotStart.modes.filter((m) => m.disabled).map((m) => m.value).join() === 'computer', 'the computer opponent stays disabled');
+  // Changed with phase 6: the computer opponent is built and enabled too.
+  check(hotStart.modes.every((m) => !m.disabled), 'no mode is disabled');
   check(!hotStart.twoDisabled && hotStart.first === '1' && !hotStart.analysis.checked && !hotStart.analysis.disabled && /^Allow full undo \(analysis, reveals hidden information\)/.test(hotStart.analysis.text), 'the options for two players can be set, and "Allow full undo (analysis, reveals hidden information)" is there, not ticked');
   await shot('40-hot-start-screen');
 
@@ -1202,6 +1208,425 @@ async function main() {
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   d = await duoInfo();
   check(d.duoShown && d.players.join() === '1,2' && d.chips.join() === '10,10' && d.trays.join() === 'Tray 0 of 10,Tray 0 of 10' && await page.evaluate(() => document.getElementById('hot').childNodes.length === 0), 'a side by side game started afterwards has both boards again');
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  // 12. One player against the computer. The human plays one side with the
+  // usual keys and the computer answers every turn. Hidden view: only the
+  // side of the human is in the page. Both view: the side by side layout.
+  const frames = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  const versus = () => page.evaluate(() => {
+    const d = window.Downfall;
+    return {
+      ...d.versus,
+      current: d.game.state.current,
+      turn: d.game.state.turnNumber,
+      result: d.game.state.result,
+      actions: d.game.history.map((entry) => entry.action.player + ':' + entry.action.type + (entry.action.wheel || '') + (entry.action.direction || '')),
+      titles: [...document.querySelectorAll('.board-view')].filter((v) => document.body.contains(v)).map((v) => v.querySelector('.board-title').textContent),
+      badgeCut: [...document.querySelectorAll('.board-view')].filter((v) => document.body.contains(v)).some((v) => v.querySelector('.board-badge').getBoundingClientRect().right > v.getBoundingClientRect().right + 0.5),
+      idle: d.idle,
+    };
+  });
+  // Nothing of the computer is in the page: no board, no chip, no tray count, no word.
+  const checkHumanOnly = (h, v, seat, label) => {
+    const computer = seat === 1 ? 2 : 1;
+    check(h.phase === 'board' && h.viewer === seat && h.hotShown && h.boards.join() === String(seat) && h.chips === 10 && v.titles.join() === 'You',
+      label + ': one board, the side of the human (player ' + seat + ') with its ten chips, titled "You"');
+    check(h.elementsOf[computer] === 0 && !h.wordsOf[computer] && !h.chipIds && h.elementsOf[seat] > 10 && h.trays.join() === 'Tray ' + h.tray && h.coverTitle === null,
+      label + ': no element of the chips, the board or the tray of the computer exists in the page, no word names them, the only tray count is the own one, and there is no cover');
+  };
+  // Start the sampler that notes every length of the history it sees.
+  const watchHistory = () => page.evaluate(() => {
+    window.__lengths = new Set();
+    window.__busyBanner = new Set();
+    const look = () => {
+      const d = window.Downfall;
+      window.__lengths.add(d.game.history.length);
+      if (d.versus && d.versus.moving) {
+        const banner = document.getElementById(d.versus.hidden ? 'hot-banner' : 'duo-turn-banner');
+        window.__busyBanner.add(banner.textContent + '/' + banner.className);
+      }
+      if (!window.__stopWatch) requestAnimationFrame(look);
+    };
+    window.__stopWatch = false;
+    look();
+  });
+  const watched = () => page.evaluate(() => {
+    window.__stopWatch = true;
+    return { lengths: [...window.__lengths].sort((a, b) => a - b), banners: [...window.__busyBanner] };
+  });
+  // The first turn of the plan for one chip: the human's opening move.
+  const opening = plan({}, 1).keys;
+  const firstTurn = opening.slice(0, opening.indexOf('Enter'));
+  check(firstTurn.length >= 2 && /^[1-5]$/.test(firstTurn[0]), 'the opening move of the human is planned: ' + firstTurn.join(' '));
+
+  // 12a. Start screen.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(pageUrl('mode=vs_computer'));
+  await page.waitForFunction(() => window.Downfall);
+  const vsStart = () => page.evaluate(() => {
+    const radios = (name) => [...document.querySelectorAll('input[name="' + name + '"]')].map((input) => ({ value: input.value, disabled: input.disabled, checked: input.checked, text: input.parentNode.textContent.trim() }));
+    const box = document.getElementById('start-box').getBoundingClientRect();
+    return {
+      modes: radios('mode'),
+      seats: radios('seat'),
+      levels: radios('level'),
+      views: radios('view'),
+      first: radios('first'),
+      computerDisabled: document.getElementById('computer-fieldset').disabled,
+      twoDisabled: document.getElementById('two-player-fieldset').disabled,
+      analysisDisabled: document.getElementById('analysis-option').disabled,
+      boxWidth: box.width,
+      window: window.innerWidth,
+    };
+  });
+  let vsS = await vsStart();
+  const vsEntry = vsS.modes.find((m) => m.value === 'vs_computer');
+  check(vsEntry.checked && !vsEntry.disabled && /^One player against the computer/.test(vsEntry.text) && !/not built/.test(vsEntry.text), 'mode=vs_computer ticks the entry "' + vsEntry.text + '", which is enabled');
+  check(!vsS.computerDisabled && !vsS.twoDisabled, 'the options for the computer and for two sides can be set');
+  check(vsS.seats.map((r) => r.value + (r.checked ? '*' : '')).join() === '1*,2' && vsS.views.map((r) => r.value + (r.checked ? '*' : '')).join() === 'hidden*,both', 'defaults: you play player 1, hidden view');
+  check(vsS.levels.map((r) => r.value + (r.checked ? '*' : '') + (r.disabled ? ' off' : '')).join() === 'easy*,medium off,hard off' && vsS.levels.filter((r) => r.disabled).every((r) => /\(not built yet\)$/.test(r.text)) && !/not built/.test(vsS.levels[0].text),
+    'levels: Easy is ticked, Medium and Hard are shown, disabled and labelled "not built yet"');
+  check(vsS.first.map((r) => r.value).join() === '1,2,random' && !vsS.analysisDisabled, 'who starts can be chosen, and full undo can be ticked for the hidden view');
+  await shot('60-vs-start-screen-1280x800');
+  await page.click('input[name="view"][value="both"]');
+  check((await vsStart()).analysisDisabled, 'with both sides visible the option for full undo is greyed out');
+  await page.click('input[name="view"][value="hidden"]');
+  await page.setViewportSize({ width: 1024, height: 640 });
+  await frames();
+  vsS = await vsStart();
+  check(vsS.boxWidth <= vsS.window, 'the start screen fits the width of a 1024x640 window');
+  await shot('61-vs-start-screen-1024x640');
+  await page.evaluate(() => document.getElementById('start').scrollTo(0, 10000));
+  await shot('62-vs-start-screen-1024x640-scrolled-down');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(pageUrl('mode=vs_computer&seat=2&level=easy&view=both&first=random&seed=4'));
+  await page.waitForFunction(() => window.Downfall);
+  vsS = await vsStart();
+  check(vsS.seats[1].checked && vsS.views[1].checked && vsS.levels[0].checked && vsS.first[2].checked, 'seat=2, level=easy, view=both and first=random in the address tick these options');
+  await page.goto(pageUrl('mode=vs_computer&level=hard'));
+  await page.waitForFunction(() => window.Downfall);
+  check((await vsStart()).levels[0].checked, 'level=hard in the address is ignored while that level is not built');
+  // Started from the start screen with the mouse and Enter.
+  await page.click('input[name="seat"][value="2"]');
+  await page.click('input[name="view"][value="both"]');
+  await page.click('input[name="first"][value="2"]');
+  await page.keyboard.press('Enter');
+  await idle();
+  let v = await versus();
+  check(v.seat === 2 && v.computerSeat === 1 && v.hidden === false && v.level === 'easy' && v.current === 2 && v.actions.length === 0, 'Enter starts the game with the ticked options: you are player 2, both sides visible, you start');
+
+  // 12b. Hidden view: the human starts.
+  await page.goto(pageUrl('mode=vs_computer&view=hidden&seat=1&first=1&seed=7&start=1&sound=on'));
+  await page.waitForFunction(() => window.Downfall && window.Downfall.game);
+  await frames();
+  h = await hotInfo();
+  v = await versus();
+  checkHumanOnly(h, v, 1, 'hidden view, start');
+  check(h.banner === 'Your move' && h.badges.join() === 'to move' && v.moving === false && /^You start\./.test(h.message), 'the banner says "Your move": "' + h.message + '"');
+  check(/^This game: Against the computer \(level easy\), you are player 1, hidden view, .*computer seed 7\.$/.test(h.setup), 'the key list will name the game: "' + h.setup + '"');
+  await shot('63-vs-hidden-start-your-move');
+  // The human's move, then Enter. The computer thinks, then moves.
+  await press(firstTurn);
+  await watchHistory();
+  const humanActions = (await versus()).actions.length;
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => window.Downfall.versus.moving && document.getElementById('hot-banner').textContent === 'Computer is moving');
+  await frames();
+  h = await hotInfo();
+  v = await versus();
+  check(v.moving && v.phase === 'thinking' && v.actions.length === humanActions + 1 && h.banner === 'Computer is moving' && h.badges.join() === 'waiting' && h.message === 'Computer is moving.',
+    'after Enter the computer is to move: the banner and the message say "Computer is moving", the board carries the badge "waiting", and it waits before its first key');
+  check(await page.evaluate(() => document.getElementById('hot-banner').className === 'busy' && window.getComputedStyle(document.getElementById('hot-banner')).borderTopStyle === 'dashed'), 'the indicator is not a colour alone: other words and a dashed border');
+  checkHumanOnly(h, v, 1, 'hidden view, computer is moving');
+  await shot('64-vs-hidden-computer-is-moving');
+  // Keys of the game do nothing while the computer moves.
+  await page.keyboard.press('3');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('z');
+  await frames();
+  h = await hotInfo();
+  v = await versus();
+  check(v.actions.filter((a) => a.startsWith('1:')).length === humanActions + 1 && /^Computer is moving\. Wait/.test(h.message) && h.wheelText === 'none', 'keys 3, Right and Z are ignored meanwhile: "' + h.message + '"');
+  await idle();
+  await frames();
+  const seenLengths = await watched();
+  h = await hotInfo();
+  v = await versus();
+  const replyActions = v.actions.slice(humanActions + 1);
+  check(v.current === 1 && !v.moving && h.banner === 'Your move' && h.badges.join() === 'to move' && h.viewMatches, 'then it is the human\'s turn again: "Your move"');
+  check(replyActions.every((a) => a.startsWith('2:')) && /^2:select[1-5]$/.test(replyActions[0]) && replyActions[replyActions.length - 1] === '2:end' && replyActions.slice(1, -1).every((a) => /^2:turn(left|right)$/.test(a)) && replyActions.length >= 3,
+    'the reply of the computer went through the engine like a human\'s turn: ' + replyActions.join(' '));
+  check(seenLengths.lengths.filter((n) => n > humanActions + 1).length >= Math.min(3, replyActions.length), 'its actions were made one after the other, not at once (' + seenLengths.lengths.length + ' lengths of the history seen)');
+  check(seenLengths.banners.length === 1 && seenLengths.banners[0] === 'Computer is moving/busy', 'the indicator stood all the time the computer was to move (seen: ' + seenLengths.banners.join(', ') + ')');
+  const told = h.log.filter((line) => /the computer turned wheel \d (by \d+ degrees (counter-)?clockwise|back and forth by .*) \(as you see it\)$/.test(line));
+  check(told.length === 1 && /^The computer turned wheel \d .*\(as you see it\)\. Your move: keys 1 to 5 select a wheel\.$/.test(h.message), 'the turn of the computer is told with wheel, degrees and direction: "' + h.message + '"');
+  check(h.lockedOn.length === 1 && h.locked === String(h.lockedOn[0]) && replyActions[0] === '2:select' + h.lockedOn[0], 'the wheel the computer turned is greyed out for the human');
+  checkHumanOnly(h, v, 1, 'hidden view, after the reply');
+  check(h.log.every((line) => !/chip/.test(line.replace('a chip on the far side changed wheels', ''))), 'the log names no chip of the computer: ' + h.log.slice(-3).join(' | '));
+  check(!h.scrolls && h.rects.length === 1 && h.rects[0].right <= h.side.x + 0.5 && h.rects[0].bottom <= h.window.height + 0.5, 'the board and the column fit the window');
+  await shot('65-vs-hidden-after-computer-reply');
+
+  // 12c. Undo: Shift+Z only inside the running turn, Z takes back the
+  // human's turn with the reply, Y brings both back.
+  const vsBefore = v.actions;
+  await press(['Shift+Z']);
+  h = await hotInfo();
+  v = await versus();
+  check(v.actions.length === vsBefore.length && /^Shift\+Z takes back single actions of your running turn only/.test(h.message), 'Shift+Z at the start of the turn is refused: "' + h.message + '"');
+  await press(['z']);
+  h = await hotInfo();
+  v = await versus();
+  check(v.actions.length === 0 && v.current === 1 && !v.moving && h.viewMatches && /^Undone: your last turn and the reply of the computer\./.test(h.message), 'Z takes back the human\'s turn and the reply of the computer: "' + h.message + '"');
+  checkHumanOnly(h, v, 1, 'hidden view, after undo');
+  await press(['y']);
+  h = await hotInfo();
+  v = await versus();
+  check(v.actions.join() === vsBefore.join() && v.current === 1 && h.viewMatches, 'Y brings the human\'s turn back and the computer gives the same reply');
+  check(h.log.some((line) => /: undone: your last turn and the reply of the computer$/.test(line)), 'the log says what was taken back');
+  // The same turn made by hand again: the policy chooses the same reply.
+  await press(['z']);
+  await press([...firstTurn, 'Enter']);
+  v = await versus();
+  check(v.actions.join() === vsBefore.join(), 'after an undo the same turn of the human gets the same reply from the computer');
+  // Inside the running turn Shift+Z and Z work as in the other modes.
+  const lockedNow = (await hotInfo()).lockedOn;
+  const free = [1, 2, 3, 4, 5].find((w) => !lockedNow.includes(w));
+  await press([String(free), 'ArrowRight', 'ArrowRight', 'Shift+Z']);
+  v = await versus();
+  check(v.actions.length === vsBefore.length + 2, 'inside the running turn Shift+Z takes back one key step');
+  await press(['z']);
+  v = await versus();
+  check(v.actions.join() === vsBefore.join() && !v.moving, 'and Z the rest of the running turn, not the reply before it');
+
+  // 12d. Hidden view at 1024x640.
+  await page.setViewportSize({ width: 1024, height: 640 });
+  await frames();
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 50)));
+  await frames();
+  h = await hotInfo();
+  v = await versus();
+  checkHumanOnly(h, v, 1, 'hidden view, 1024x640');
+  check(!h.scrolls && h.rects[0].right <= h.side.x + 0.5 && h.rects[0].bottom <= h.window.height + 0.5 && h.rects[0].y >= -0.5 && !v.badgeCut, '1024x640: the board and the column fit the window, the badge is not cut off');
+  await shot('66-vs-hidden-after-computer-reply-1024x640');
+  await press([String(free), 'ArrowLeft']);
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => window.Downfall.versus.moving && document.getElementById('hot-banner').textContent === 'Computer is moving');
+  await frames();
+  await shot('67-vs-hidden-computer-is-moving-1024x640');
+  await idle();
+  await press(['h']);
+  h = await hotInfo();
+  check(h.helpOpen && /^You play player 1\. The computer plays player 2 \(level easy\)/.test(h.helpWho), 'the key list says who plays which side: "' + h.helpWho + '"');
+  await shot('68-vs-help-1024x640');
+  await press(['h']);
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  // 12e. The computer starts: it moves right after the game starts.
+  await page.goto(pageUrl('mode=vs_computer&view=hidden&seat=2&first=1&seed=7&start=1'));
+  await page.waitForFunction(() => window.Downfall && window.Downfall.game);
+  await watchHistory();
+  await frames();
+  h = await hotInfo();
+  v = await versus();
+  check(v.seat === 2 && v.moving && v.actions.length === 0 && h.banner === 'Computer is moving' && /^The computer starts\./.test(h.message), 'you are player 2 and the computer starts: "' + h.message + '"');
+  checkHumanOnly(h, v, 2, 'hidden view, the computer starts');
+  // Caught while it turns a wheel: the picture follows step by step.
+  await page.waitForFunction(() => window.Downfall.versus.phase === 'moving' && window.Downfall.game.state.steps >= 2);
+  const vsTurning = await page.evaluate(async () => {
+    const d = window.Downfall;
+    const wheel = d.game.state.selected;
+    const angles = [];
+    for (let i = 0; i < 4; i++) {
+      await new Promise((done) => requestAnimationFrame(done));
+      angles.push(Math.round(d.view.wheels[wheel - 1] * 100) / 100);
+    }
+    return { wheel, angles, moving: d.versus.moving, marked: document.querySelectorAll('#hot .wheel.selected').length };
+  });
+  check(vsTurning.moving && new Set(vsTurning.angles).size >= 2, 'the wheel the computer turns moves on the human\'s board in these frames (wheel ' + vsTurning.wheel + ': ' + vsTurning.angles.join(', ') + ')');
+  check(vsTurning.marked === 0, 'in the hidden view the wheel the computer picked is not marked as selected: only its turning is seen');
+  await shot('69-vs-hidden-computer-turning-a-wheel');
+  await idle();
+  await frames();
+  const startSeen = await watched();
+  h = await hotInfo();
+  v = await versus();
+  check(startSeen.lengths.length >= Math.min(8, v.actions.length), 'its ' + v.actions.length + ' actions were made one after the other (' + startSeen.lengths.length + ' lengths of the history seen)');
+  check(v.current === 2 && v.turn === 2 && v.actions.length >= 3 && v.actions.every((a) => a.startsWith('1:')) && h.banner === 'Your move' && h.viewMatches, 'the computer made the first turn without a key press, now it is the human\'s move');
+  checkHumanOnly(h, v, 2, 'hidden view, you are player 2');
+  await press(['z']);
+  h = await hotInfo();
+  check((await versus()).actions.length === v.actions.length && /^Nothing to undo: only the computer has moved so far\./.test(h.message), 'Z cannot take back the first turn of the computer: "' + h.message + '"');
+  await shot('69b-vs-hidden-you-are-player-2-after-the-first-turn-of-the-computer');
+
+  // 12f. The end of the game in the hidden view shows both sides. Check
+  // set-up as in 8g: the human has blue 1 in the tray and blue 3 in wheel 5,
+  // and turns wheel 5 until the chip falls. (Player 2's Right in 8g is
+  // player 1's Left: the wheel turns the same way.)
+  const ownKey = forced.direction === 'right' ? 'ArrowLeft' : 'ArrowRight';
+  const loseOnPurpose = async (query) => {
+    await page.goto(pageUrl('mode=vs_computer&view=hidden&seat=1&first=1&seed=7&start=1&sound=on' + query));
+    await page.waitForFunction(() => window.Downfall && window.Downfall.game);
+    await page.evaluate('(' + chipThreeInWheel5.toString() + ')(window.Downfall.game, ' + forced.slot + ')');
+    // A selection and its undo make the picture follow the edited state.
+    await press(['1', 'z']);
+    const beforeEnd = await hotInfo();
+    checkHumanOnly(beforeEnd, await versus(), 1, 'hidden view before the end');
+    await press(['5', ...new Array(forced.steps).fill(ownKey)]);
+  };
+  await loseOnPurpose('');
+  h = await hotInfo();
+  v = await versus();
+  check(h.result && h.result.winner === 2 && h.result.reason === 'wrong_order' && h.phase === 'reveal', 'the human turned wheel 5 and an own chip fell out of order: the game is over');
+  check(h.boards.join() === '1,2' && h.chips === 20 && v.titles.join() === 'You,Computer' && h.badges.join() === 'lost,winner' && h.trays.join() === 'Tray 2 of 10,Tray 0 of 10' && h.viewMatches, 'both sides are shown now, "You" and "Computer", with their chips and tray counts');
+  check(h.resultTitle === 'The computer wins' && h.resultReason === 'Your blue chip 3 reached the tray before blue chip 2.' && h.banner === 'Game over: the computer wins', 'the banner says who won and why: "' + h.resultTitle + ': ' + h.resultReason + '"');
+  check(/^The computer wins: your blue chip 3 reached the tray before blue chip 2\. Both sides are shown\./.test(h.message), 'and so does the message line: "' + h.message + '"');
+  check(h.rects.length === 2 && h.rects[0].right <= h.rects[1].x && !h.scrolls && !v.badgeCut && h.rects.every((b) => b.x >= h.stage.x - 0.5 && b.right <= h.stage.right + 0.5 && b.bottom <= h.stage.bottom + 0.5), 'the two boards lie next to each other in the stage');
+  hotAudio = await page.evaluate(() => window.Downfall.soundStats);
+  check(hotAudio.lastError === null && hotAudio.played.lose === 1 && !hotAudio.played.win, 'the human hears the lose tune (' + JSON.stringify(hotAudio.played) + ')');
+  await shot('70-vs-hidden-game-over-both-sides');
+  await press(['z']);
+  h = await hotInfo();
+  check(h.phase === 'reveal' && h.result !== null && /no undo/.test(h.message) && !/Z/.test(h.resultKeys), 'without analysis Z does not step back out of the finished game: "' + h.message + '"');
+  await page.setViewportSize({ width: 1024, height: 640 });
+  await frames();
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 50)));
+  await frames();
+  h = await hotInfo();
+  v = await versus();
+  check(h.rects.length === 2 && h.rects[0].right <= h.rects[1].x && !h.scrolls && !v.badgeCut && h.rects.every((b) => b.x >= h.stage.x - 0.5 && b.right <= h.stage.right + 0.5 && b.bottom <= h.stage.bottom + 0.5), '1024x640: the two boards lie next to each other in the stage');
+  await shot('71-vs-hidden-game-over-1024x640');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  // With analysis the finished game can be stepped back, into the hidden view.
+  await loseOnPurpose('&analysis=1');
+  h = await hotInfo();
+  check(h.phase === 'reveal' && /Analysis mode/.test(h.note), 'analysis=1: the note says that hidden information may be revealed');
+  await press(['z']);
+  h = await hotInfo();
+  v = await versus();
+  check(h.phase === 'board' && h.result === null && h.viewMatches && v.actions.length === 0, 'with analysis Z steps back out of the finished game');
+  checkHumanOnly(h, v, 1, 'hidden view again after the step back');
+
+  // 12g. Both sides visible: the side by side layout, with names.
+  await page.goto(pageUrl('mode=vs_computer&view=both&seat=1&first=1&seed=7&start=1'));
+  await page.waitForFunction(() => window.Downfall && window.Downfall.game);
+  await frames();
+  d = await duoInfo();
+  v = await versus();
+  check(d.duoShown && d.players.join() === '1,2' && d.chips.join() === '10,10' && v.titles.join() === 'You,Computer' && await page.evaluate(() => document.getElementById('hot').childNodes.length === 0), 'both view: two boards, "You" and "Computer", each with ten chips');
+  check(d.banner === 'Your move' && d.active.join() === '1' && d.badges.join() === 'to move,waiting', 'the banner says "Your move"');
+  await shot('72-vs-both-start-your-move');
+  await press(firstTurn);
+  await watchHistory();
+  const bothHuman = (await versus()).actions.length;
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => window.Downfall.versus.moving && document.getElementById('duo-turn-banner').textContent === 'Computer is moving');
+  await frames();
+  d = await duoInfo();
+  check(d.banner === 'Computer is moving' && d.active.join() === '2' && d.badges.join() === 'waiting,to move' && d.message === 'Computer is moving.' && await page.evaluate(() => document.getElementById('duo-turn-banner').className === 'busy'), 'after Enter the banner says "Computer is moving" and its board is the active one');
+  await shot('73-vs-both-computer-is-moving');
+  await page.keyboard.press('2');
+  await frames();
+  d = await duoInfo();
+  check(/^Computer is moving\. Wait/.test(d.message) && d.actionPlayers.filter((a) => a.startsWith('1:')).length === bothHuman + 1, 'keys of the game are ignored meanwhile: "' + d.message + '"');
+  await idle();
+  await frames();
+  const bothSeen = await watched();
+  d = await duoInfo();
+  v = await versus();
+  const bothReply = v.actions.slice(bothHuman + 1);
+  check(v.current === 1 && d.banner === 'Your move' && d.badges.join() === 'to move,waiting' && d.viewMatches !== false, 'then it is the human\'s turn again');
+  check(bothReply.every((a) => a.startsWith('2:')) && bothReply[bothReply.length - 1] === '2:end' && bothSeen.lengths.filter((n) => n > bothHuman + 1).length >= Math.min(3, bothReply.length) && bothSeen.banners.join() === 'Computer is moving/busy', 'the reply was played action by action: ' + bothReply.join(' ') + ' (banner seen: ' + bothSeen.banners.join(', ') + ')');
+  check(d.log.some((line) => /the computer turned wheel \d: \d+ key steps?, \d+ degrees in all$/.test(line)) && /^The computer turned wheel \d: .* Your move: keys 1 to 5 select a wheel\.$/.test(d.message), 'all events are told with names: "' + d.message + '"');
+  check(d.locked[0].length === 1 && d.locked[0].join() === d.locked[1].join(), 'the wheel the computer turned is greyed out on both boards');
+  check(!d.scrolls && !v.badgeCut, 'nothing scrolls and no badge is cut off');
+  await shot('75-vs-both-after-computer-reply');
+  await press(['z']);
+  v = await versus();
+  check(v.actions.length === 0 && !v.moving, 'both view: Z takes back the human\'s turn and the reply');
+  await press(['y']);
+  v = await versus();
+  check(v.actions.join() === [...(await versus()).actions.slice(0, bothHuman + 1), ...bothReply].join() && v.actions.length === bothHuman + 1 + bothReply.length, 'and Y brings back the turn and the same reply');
+  // The computer starts, with both sides visible. Caught in the middle of
+  // its turn: the wheel it picked is marked on both boards.
+  await page.goto(pageUrl('mode=vs_computer&view=both&seat=2&first=1&seed=7&start=1'));
+  await page.waitForFunction(() => window.Downfall && window.Downfall.game);
+  await page.waitForFunction(() => window.Downfall.versus.phase === 'moving' && window.Downfall.game.state.steps >= 2);
+  await frames();
+  d = await duoInfo();
+  v = await versus();
+  check(v.moving && d.banner === 'Computer is moving' && d.selected !== null && d.selectedOn[0].join() === String(d.selected) && d.selectedOn[1].join() === String(d.selected) && d.active.join() === '1' && v.titles.join() === 'Computer,You',
+    'the computer starts as player 1: while it turns, its wheel is marked on both boards (wheel ' + d.selected + ') and the banner says "Computer is moving"');
+  await shot('74-vs-both-computer-turning-a-wheel');
+  await idle();
+  await frames();
+  d = await duoInfo();
+  check(d.banner === 'Your move' && d.active.join() === '2' && /Your move: keys 1 to 5 select a wheel\.$/.test(d.message), 'when its turn has been shown the banner says "Your move": "' + d.message + '"');
+  await page.setViewportSize({ width: 1024, height: 640 });
+  await frames();
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 50)));
+  await frames();
+  d = await duoInfo();
+  v = await versus();
+  check(!d.scrolls && !v.badgeCut && d.rects[0].right <= d.rects[1].x && d.rects.every((r) => r.x >= 0 && r.right <= d.window.width + 0.5 && r.y >= d.top.bottom - 0.5 && r.bottom <= d.bottom.y + 0.5), '1024x640: both boards lie between the bars, no badge is cut off');
+  await shot('76-vs-both-your-move-1024x640');
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  // 12h. Both view, the human as player 2 wins: the computer's chip is
+  // forced out of order by the human (the set-up of 8g).
+  await page.goto(pageUrl('mode=vs_computer&view=both&seat=2&first=2&seed=7&start=1'));
+  await page.waitForFunction(() => window.Downfall && window.Downfall.game);
+  await page.evaluate('(' + chipThreeInWheel5.toString() + ')(window.Downfall.game, ' + forced.slot + ')');
+  await press(['1', 'z']);
+  await press(['5', ...new Array(forced.steps).fill(forced.direction === 'right' ? 'ArrowRight' : 'ArrowLeft')]);
+  d = await duoInfo();
+  v = await versus();
+  check(v.result && v.result.winner === 2 && d.result === "You win / The computer's blue chip 3 reached the tray before blue chip 2." && d.banner === 'Game over: you win' && d.badges.join() === 'lost,winner' && v.titles.join() === 'Computer,You', 'the human wins as player 2: "' + d.result + '"');
+  await shot('77-vs-both-game-over-you-win');
+  await press(['z']);
+  v = await versus();
+  check(v.result === null && v.actions.length === 0, 'both view: nothing was hidden, so Z steps back out of the finished game');
+
+  // 12i. Classic penalty: the human takes the wheel the computer just
+  // turned and misses a turn, so the computer moves twice.
+  await page.goto(pageUrl('mode=vs_computer&view=both&seat=2&first=1&seed=7&start=1&penalty=1&fast=1'));
+  await page.waitForFunction(() => window.Downfall && window.Downfall.game);
+  await idle();
+  d = await duoInfo();
+  const computerWheel = d.lastTurn.wheel;
+  const computerFirst = (await versus()).actions.length;
+  await press([String(computerWheel), 'ArrowRight', 'ArrowLeft', 'Enter']);
+  d = await duoInfo();
+  v = await versus();
+  const afterPenalty = v.actions.slice(computerFirst);
+  check(afterPenalty.filter((a) => a === '1:end').length === 2 && v.current === 2 && !v.moving, 'with the classic penalty the human misses a turn and the computer moves twice in a row');
+  check(d.notice === 'You miss this turn (classic penalty). The computer moves again.', 'the missed turn is told across the boards until the next move of the human: "' + d.notice + '"');
+  await shot('78-vs-both-classic-penalty-computer-moved-twice');
+
+  // 12j. A longer game in fast mode: the human only wiggles, the computer
+  // brings chips down. No refused move, no console error, and in the hidden
+  // view nothing of the computer ever enters the page.
+  await page.goto(pageUrl('mode=vs_computer&view=hidden&seat=1&first=2&seed=3&start=1&fast=1'));
+  await page.waitForFunction(() => window.Downfall && window.Downfall.game);
+  await idle();
+  let leaks = 0;
+  let rounds = 0;
+  for (; rounds < 25; rounds++) {
+    h = await hotInfo();
+    if (h.result !== null) break;
+    if (h.elementsOf[2] !== 0 || h.wordsOf[2] || h.chipIds || h.boards.join() !== '1') leaks += 1;
+    // Another wheel every round: always the same wheel would stay locked for the computer.
+    const open = [1, 2, 3, 4, 5].filter((w) => !h.lockedOn.includes(w));
+    await press([String(open[rounds % open.length]), 'ArrowRight', 'ArrowLeft', 'Enter']);
+  }
+  h = await hotInfo();
+  v = await versus();
+  const farTrays = await page.evaluate(() => window.Downfall.game.state.sides[1].tray.length);
+  check(leaks === 0 && rounds >= 10, rounds + ' rounds against the easy level in the hidden view: nothing of the computer entered the page');
+  check(v.actions.filter((a) => a === '2:end').length >= rounds, 'the computer answered every turn (' + v.actions.filter((a) => a === '2:end').length + ' turns, ' + farTrays + ' of its chips in its tray)');
+  check(await page.evaluate(() => window.Downfall.game.history.some((entry) => entry.action.player === 2 && entry.events.some((e) => e.type === 'chip_moved' && e.side === 2))), 'chips of the computer moved in that game');
+  check(h.log.filter((line) => /far|chip/.test(line)).every((line) => /^Turn \d+: a chip on the far side changed wheels$/.test(line)), 'in the log a chip of the computer is only ever "a chip on the far side changed wheels"');
+  await shot('79-vs-hidden-after-' + rounds + '-rounds-fast-mode');
   await page.setViewportSize({ width: 1280, height: 800 });
 
   // 9. Solo practice in other window sizes.
