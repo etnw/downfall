@@ -13,7 +13,7 @@ import {
   settle,
   createGame,
 } from '../src/engine/index.js';
-import { columnGeometry, miniGeometry, press, ofType } from './helpers.js';
+import { columnGeometry, miniGeometry, gapGeometry, press, playTurn, ofType } from './helpers.js';
 
 // A bare board with chips in the chutes, without any rules.
 function bare(geometry) {
@@ -246,4 +246,100 @@ test('physics is deterministic', () => {
     return { state, events };
   };
   assert.deepEqual(run(), run());
+});
+
+// ---- transfer across a rim gap (hand-made geometry with exact angles) ----
+// gapGeometry: gates at 180 on wheel 1 (tolerance 30) and at 0 on wheel 2
+// (tolerance asin(10 / 40), about 14.48). Wheel 2 has slot 0 at 90 plus its angle.
+
+test('gap: nothing falls at the start position', () => {
+  const { board, chips, state } = bare(gapGeometry());
+  const events = [];
+  settle(board, state, chips, events);
+  assert.deepEqual(events, []);
+});
+
+test('gap: the chip crosses when the lower slot comes within its own tolerance', () => {
+  const { board, chips, state } = bare(gapGeometry());
+  place(state, chips, 'p1c1n1', 1, 0);
+  state.wheels[0] = 180; // the chip is on the gate of wheel 1
+  state.wheels[1] = 285; // slot 0 of wheel 2 at 15, outside 14.48
+  const events = [];
+  settle(board, state, chips, events);
+  assert.deepEqual(events, []);
+  assert.deepEqual(locateChip(state, chips.p1c1n1), { type: 'wheel', wheel: 1, slot: 0 });
+  const r = rotateWheel(board, state, chips, 2, -1); // slot 0 at 14
+  const moves = ofType(r.events, 'chip_moved');
+  assert.equal(moves.length, 1);
+  assert.deepEqual(moves[0].from, { type: 'wheel', wheel: 1, slot: 0 });
+  assert.deepEqual(moves[0].to, { type: 'wheel', wheel: 2, slot: 0 });
+  assert.deepEqual(locateChip(state, chips.p1c1n1), { type: 'wheel', wheel: 2, slot: 0 });
+});
+
+test('gap: the chip crosses when the upper slot comes within its own, wider tolerance', () => {
+  const { board, chips, state } = bare(gapGeometry());
+  place(state, chips, 'p1c1n1', 1, 0);
+  state.wheels[0] = 149; // 31 degrees before the gate, outside 30
+  state.wheels[1] = 270; // slot 0 of wheel 2 exactly on its gate
+  const events = [];
+  settle(board, state, chips, events);
+  assert.deepEqual(events, []);
+  const r = rotateWheel(board, state, chips, 1, 1); // 150: exactly on the edge of the tolerance
+  assert.equal(ofType(r.events, 'chip_moved').length, 1);
+  assert.deepEqual(locateChip(state, chips.p1c1n1), { type: 'wheel', wheel: 2, slot: 0 });
+});
+
+test('gap: the tolerance of the lower wheel is not the one of the upper wheel', () => {
+  // 20 degrees is inside the 30 of wheel 1 and outside the 14.48 of wheel 2.
+  const { board, chips, state } = bare(gapGeometry());
+  place(state, chips, 'p1c1n1', 1, 0);
+  state.wheels[0] = 160; // 20 from the gate of wheel 1: inside
+  state.wheels[1] = 290; // 20 from the gate of wheel 2: outside
+  const events = [];
+  settle(board, state, chips, events);
+  assert.deepEqual(events, []);
+  state.wheels[0] = 180;
+  state.wheels[1] = 256; // 14 before the gate: inside
+  settle(board, state, chips, events);
+  assert.equal(ofType(events, 'chip_moved').length, 1);
+});
+
+test('gap: a chip stays in the upper wheel and is carried past when the lower slot is taken', () => {
+  const { board, chips, state } = bare(gapGeometry());
+  place(state, chips, 'p1c1n1', 1, 0);
+  place(state, chips, 'p1c1n2', 2, 0);
+  state.wheels[0] = 140;
+  state.wheels[1] = 270; // the occupied slot 0 of wheel 2 sits on the gate
+  const r = rotateWheel(board, state, chips, 1, 80); // through the whole window of wheel 1
+  assert.equal(ofType(r.events, 'chip_moved').length, 0);
+  assert.deepEqual(locateChip(state, chips.p1c1n1), { type: 'wheel', wheel: 1, slot: 0 });
+  assert.equal(state.wheels[0], 220);
+});
+
+test('gap: a chip walks from the chute across the gap into the tray by key presses', () => {
+  const game = createGame({ geometry: gapGeometry(), mode: 'solo' });
+  const chip = 'p1c1n1';
+  // Wheel 2: slot 0 from 90 to 0, onto the gate under wheel 1.
+  playTurn(game, 2, [['left', 6]]);
+  // Wheel 1 to the left: the slot reaches 330, the edge of the left chute window, after 2 presses.
+  game.selectWheel(1);
+  press(game, 'left', 1);
+  assert.equal(game.state.sides[0].chutes.left.length, 5);
+  press(game, 'left', 1);
+  assert.deepEqual(locateChip(game.state, game.chips[chip]), { type: 'wheel', wheel: 1, slot: 0 });
+  // On to 225, still 45 from the gate.
+  press(game, 'left', 7);
+  assert.deepEqual(locateChip(game.state, game.chips[chip]), { type: 'wheel', wheel: 1, slot: 0 });
+  // The next press ends at 210, the edge of the window: the chip crosses in its last sub-step.
+  const events = press(game, 'left', 1);
+  const move = ofType(events, 'chip_moved').find((e) => e.chip === chip);
+  assert.deepEqual(move.to, { type: 'wheel', wheel: 2, slot: 0 });
+  assert.equal(events.filter((e) => e.type === 'wheel_rotated').length, 15);
+  game.endTurn();
+  // Wheel 2 to the right: the tray exit at 180 is reached at 166, in the 12th press.
+  game.selectWheel(2);
+  press(game, 'right', 11);
+  assert.equal(game.state.sides[0].tray.length, 0);
+  press(game, 'right', 1);
+  assert.deepEqual(game.state.sides[0].tray, [chip]);
 });

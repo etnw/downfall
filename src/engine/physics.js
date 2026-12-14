@@ -9,12 +9,15 @@ const EPS = 1e-9;
 
 // Index of a slot of the wheel that sits on the target angle (own view) and is
 // occupied (wantChip true) or free (wantChip false). Returns -1 when none.
+// Each wheel has its own tolerance (geometry.js): the half width of its slot
+// mouth as an angle, or the preset wide slotTolerance.
 function findSlot(board, state, sideIndex, wheelIndex, target, wantChip) {
   const slots = state.sides[sideIndex].slots[wheelIndex];
+  const tolerance = board.wheels[wheelIndex].tolerance;
   for (let s = 0; s < slots.length; s++) {
     if ((slots[s] !== null) !== wantChip) continue;
     const angle = slotAngle(board, state.wheels, sideIndex, wheelIndex, s);
-    if (angleDiff(angle, target) <= board.slotTolerance + EPS) return s;
+    if (angleDiff(angle, target) <= tolerance + EPS) return s;
   }
   return -1;
 }
@@ -43,6 +46,15 @@ function tryTransfer(board, state, chips, step, sideIndex, events, onTray) {
     return halt ? 'halt' : 'moved';
   }
 
+  // Wheel to wheel. The gates of a link are the two ends of the line between
+  // the wheel centres, whether the rims touch or leave a gap. The chip moves
+  // in the sub-step in which that line runs through the mouth of the occupied
+  // slot above and through the mouth of a free slot below (each slot within
+  // its own wheel's tolerance), so there is a straight way from one slot into
+  // the other. It crosses the gap at once and never rests in it: the gap is
+  // narrower than half a chip (checked in geometry.js), so until then the chip
+  // lies on the rim of the lower wheel with its centre still inside the upper
+  // wheel and is carried along by the upper slot.
   if (step.type === 'link') {
     const l = step.link;
     const from = findSlot(board, state, sideIndex, l.from, ownViewAngle(sideIndex, l.fromAngle), true);

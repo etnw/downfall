@@ -13,6 +13,7 @@ export {
   slotAngle,
   ownViewAngle,
   chuteAngle,
+  slotWidthTolerance,
 } from './geometry.js';
 export { makeRng, shuffled } from './rng.js';
 export {

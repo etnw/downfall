@@ -30,7 +30,7 @@ export function trayInOrder(state, chips) {
 
 function freeSlotAt(board, state, wheelIndex, target) {
   const slots = state.sides[SIDE].slots[wheelIndex];
-  return slots.some((id, s) => id === null && angleDiff(slotAngle(board, state.wheels, SIDE, wheelIndex, s), target) <= board.slotTolerance);
+  return slots.some((id, s) => id === null && angleDiff(slotAngle(board, state.wheels, SIDE, wheelIndex, s), target) <= board.wheels[wheelIndex].tolerance + 1e-9);
 }
 
 // Turn one wheel step by step in both directions, at most one full turn.

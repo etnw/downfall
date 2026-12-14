@@ -10,6 +10,8 @@ export const SUB_STEP = 1;
 
 export const DEFAULT_LINKS = [[1, 2], [2, 3], [2, 4], [3, 4], [3, 5], [4, 5]];
 export const DEFAULT_CONTACT_GAP_TOLERANCE = 0.5;
+// Linked wheels must touch unless the preset allows a rim gap (maxRimGap).
+export const DEFAULT_MAX_RIM_GAP = 0;
 
 export class GeometryError extends Error {
   constructor(errors) {
@@ -30,6 +32,25 @@ function isMultiple(value, unit) {
 
 function linkKey(from, to) {
   return from + '-' + to;
+}
+
+// Angular tolerance in degrees that follows from a linear slot width.
+// A slot of width W is open to the rim of a wheel of radius R. Seen from the
+// wheel centre its mouth covers asin(W / 2R) to either side of the slot's
+// centre line. A chip changes place while the gate (a chute, the tray exit or
+// the line to the centre of the linked wheel) lies inside the mouth, so the
+// tolerance is that half angle. The same width gives a wider tolerance on a
+// smaller wheel.
+export function slotWidthTolerance(slotWidth, radius) {
+  return (Math.asin(Math.min(1, slotWidth / (2 * radius))) * 180) / Math.PI;
+}
+
+// Tolerance of one wheel of a preset: the wheel's own slotTolerance, else the
+// value derived from the preset's slotWidth, else the preset's slotTolerance.
+function wheelTolerance(p, w) {
+  if (isNumber(w.slotTolerance)) return w.slotTolerance;
+  if (isNumber(p.slotWidth)) return slotWidthTolerance(p.slotWidth, w.diameter / 2);
+  return p.slotTolerance;
 }
 
 // Start angle of slot 1 on each side, in that side's own view.
@@ -80,8 +101,31 @@ function structureErrors(p) {
     if (!Number.isInteger(w.slotCount) || w.slotCount < 1) {
       errors.push(name + ': slotCount must be a whole number of at least 1');
     }
+    // Optional per wheel values.
+    if (w.slotTolerance !== undefined && (!isNumber(w.slotTolerance) || w.slotTolerance < 0)) {
+      errors.push(name + ': slotTolerance must be a number of at least 0');
+    }
+    if (w.slotInner !== undefined && (!isNumber(w.slotInner) || w.slotInner <= 0 || w.slotInner >= 1)) {
+      errors.push(name + ': slotInner must be a fraction of the radius between 0 and 1');
+    }
+    if (w.arrowAngle !== undefined && !isNumber(w.arrowAngle)) errors.push(name + ': arrowAngle must be a number');
+    if (isNumber(p.slotWidth) && isNumber(w.diameter) && p.slotWidth >= w.diameter) {
+      errors.push(name + ': slotWidth ' + p.slotWidth + ' does not fit on a wheel of diameter ' + w.diameter);
+    }
   });
-  if (!isNumber(p.slotTolerance) || p.slotTolerance < 0) errors.push('slotTolerance must be a number of at least 0');
+  // The slot tolerance is given for the whole preset, or follows from the
+  // linear slot width, or is given for every wheel.
+  if (p.slotTolerance !== undefined && (!isNumber(p.slotTolerance) || p.slotTolerance < 0)) {
+    errors.push('slotTolerance must be a number of at least 0');
+  }
+  if (p.slotWidth !== undefined && (!isNumber(p.slotWidth) || p.slotWidth <= 0)) errors.push('slotWidth must be a positive number');
+  if (p.slotTolerance === undefined && p.slotWidth === undefined && !p.wheels.every((w) => w && isNumber(w.slotTolerance))) {
+    errors.push('slotTolerance or slotWidth must be given (or a slotTolerance for every wheel)');
+  }
+  if (p.hubRadius !== undefined && (!isNumber(p.hubRadius) || p.hubRadius <= 0)) errors.push('hubRadius must be a positive number');
+  if (p.maxRimGap !== undefined && (!isNumber(p.maxRimGap) || p.maxRimGap < 0)) {
+    errors.push('maxRimGap must be a number of at least 0 (a fraction of the smaller radius)');
+  }
   if (p.contactGapTolerance !== undefined && (!isNumber(p.contactGapTolerance) || p.contactGapTolerance < 0)) {
     errors.push('contactGapTolerance must be a number of at least 0');
   }
@@ -139,6 +183,12 @@ function buildBoard(p, name) {
     pitch: 360 / w.slotCount,
     keyStep: w.keyStep,
     base: slotBases(w),
+    // Half width in degrees of the window in which a chip changes place.
+    tolerance: wheelTolerance(p, w),
+    // Drawing only: inner end of the slot (fraction of the radius) and the
+    // angle of the wheel's start arrow in player 1's view. null when not given.
+    slotInner: w.slotInner !== undefined ? w.slotInner : null,
+    arrowAngle: w.arrowAngle !== undefined ? norm(w.arrowAngle) : null,
   }));
   const overrides = p.linkOverrides || {};
   const links = (p.links || DEFAULT_LINKS).map(([fromId, toId]) => {
@@ -152,6 +202,8 @@ function buildBoard(p, name) {
       fromAngle: o.fromAngle !== undefined ? norm(o.fromAngle) : clockAngle(a.x, a.y, b.x, b.y),
       toAngle: o.toAngle !== undefined ? norm(o.toAngle) : clockAngle(b.x, b.y, a.x, a.y),
       overridden: o.fromAngle !== undefined && o.toAngle !== undefined,
+      // Free space between the two rims along the centre line (0 when they touch).
+      gap: Math.hypot(a.x - b.x, a.y - b.y) - a.radius - b.radius,
     };
   });
   const chuteWheel = (p.chuteWheel || 1) - 1;
@@ -172,7 +224,12 @@ function buildBoard(p, name) {
     name: name || null,
     status: p.status || null,
     subStep: SUB_STEP,
-    slotTolerance: p.slotTolerance,
+    // The preset wide value, null when the tolerance comes from slotWidth.
+    // The physics uses the tolerance of each wheel (wheels[i].tolerance).
+    slotTolerance: p.slotTolerance !== undefined ? p.slotTolerance : null,
+    slotWidth: p.slotWidth !== undefined ? p.slotWidth : null,
+    hubRadius: p.hubRadius !== undefined ? p.hubRadius : null,
+    maxRimGap: p.maxRimGap !== undefined ? p.maxRimGap : DEFAULT_MAX_RIM_GAP,
     contactGapTolerance: p.contactGapTolerance !== undefined ? p.contactGapTolerance : DEFAULT_CONTACT_GAP_TOLERANCE,
     wheels,
     links,
@@ -191,7 +248,7 @@ function canRestAt(board, side, wheelIndex, target) {
   for (let k = 0; k < 360; k++) {
     angles[wheelIndex] = k * w.keyStep;
     for (let s = 0; s < w.slotCount; s++) {
-      if (angleDiff(slotAngle(board, angles, side, wheelIndex, s), target) <= board.slotTolerance + 1e-9) return true;
+      if (angleDiff(slotAngle(board, angles, side, wheelIndex, s), target) <= w.tolerance + 1e-9) return true;
     }
   }
   return false;
@@ -220,15 +277,27 @@ export function validatePreset(preset, name) {
     }
   }
 
-  // Linked wheels must touch (unless both contact angles are given by hand)
-  // and the chip must travel downwards.
+  // Linked wheels must touch, or be no further apart than the preset allows
+  // (maxRimGap, a fraction of the smaller radius). The contact angles point
+  // along the centre line either way. A link with both angles given by hand is
+  // not checked. The chip must travel downwards.
   for (const l of links) {
     const a = wheels[l.from];
     const b = wheels[l.to];
     const key = linkKey(a.id, b.id);
-    const space = dist(a, b) - a.radius - b.radius;
-    if (!l.overridden && space > gap) {
-      errors.push('link ' + key + ': the wheels do not touch (gap ' + space.toFixed(2) + ')');
+    const allowed = Math.max(gap, board.maxRimGap * Math.min(a.radius, b.radius));
+    if (!l.overridden && l.gap > allowed) {
+      if (board.maxRimGap > 0) {
+        errors.push('link ' + key + ': the rim gap ' + l.gap.toFixed(2) + ' is wider than maxRimGap allows (' + allowed.toFixed(2) + ')');
+      } else {
+        errors.push('link ' + key + ': the wheels do not touch (gap ' + l.gap.toFixed(2) + ')');
+      }
+    }
+    // A chip is about as wide as a slot. With a gap of half a slot width or
+    // more its centre could leave the upper wheel without reaching the lower
+    // one, which the physics does not model.
+    if (!l.overridden && board.slotWidth !== null && l.gap >= board.slotWidth / 2) {
+      warnings.push('link ' + key + ': the rim gap ' + l.gap.toFixed(2) + ' is not smaller than half the slot width, a chip could rest between the wheels');
     }
     if (b.y <= a.y) errors.push('link ' + key + ': wheel ' + b.id + ' is not below wheel ' + a.id + ', chips only move down');
   }
@@ -263,8 +332,8 @@ export function validatePreset(preset, name) {
   // The slot window must be narrower than the distance between two slots,
   // otherwise two slots could sit on one contact point.
   wheels.forEach((w) => {
-    if (board.slotTolerance * 2 >= w.pitch) {
-      errors.push('slotTolerance ' + board.slotTolerance + ' is too wide for wheel ' + w.id + ' (slot pitch ' + w.pitch + ')');
+    if (w.tolerance * 2 >= w.pitch) {
+      errors.push('slotTolerance ' + Math.round(w.tolerance * 100) / 100 + ' is too wide for wheel ' + w.id + ' (slot pitch ' + w.pitch + ')');
     }
   });
 

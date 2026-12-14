@@ -53,6 +53,29 @@ export function miniGeometry({ offset1 = 0, offset2 = 0, leftChute = 300 } = {})
   };
 }
 
+// Two wheels that do not touch, with a linear slot width instead of an angle.
+//   wheel 1: radius 10, one slot at 0. Tolerance asin(10 / 20) = 30 degrees.
+//   wheel 2: radius 20, slots at 90 and 270. Tolerance asin(10 / 40), about 14.48 degrees.
+//   rim gap 4 along the centre line (0.4 of the smaller radius), gates at 180 and 0.
+// Side offsets are 0, so the two sides are mirror images.
+export function gapGeometry() {
+  return {
+    status: 'test',
+    slotWidth: 10,
+    hubRadius: 3,
+    maxRimGap: 0.5,
+    chuteWheel: 1,
+    trayWheel: 2,
+    chuteAngles: { left: 300, right: 60 },
+    trayExitAngle: 180,
+    wheels: [
+      { id: 1, diameter: 20, x: 0, y: 0, startAngle: 0, sideOffset: 0, slotCount: 1, keyStep: 15, slotInner: 0.4, arrowAngle: 30 },
+      { id: 2, diameter: 40, x: 0, y: 34, startAngle: 90, sideOffset: 0, slotCount: 2, keyStep: 15, slotInner: 0.5, arrowAngle: 300 },
+    ],
+    links: [[1, 2]],
+  };
+}
+
 // Press a direction key n times. Every press must be accepted.
 // Returns all events of the presses.
 export function press(game, direction, n = 1) {
