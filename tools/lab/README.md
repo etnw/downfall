@@ -118,7 +118,11 @@ FROM positions p JOIN games g ON g.run = p.run AND g.game = p.game GROUP BY g.p1
 
 ## Speed
 
-Measured on the 4 CPU container this was built on, 4 worker threads, default settings (the numbers are in each run's summary): see "First findings" for the measured rates. One game is about 80 to 170 turns. Sequential costs about 25 ms per game on one core, pipeline against pipeline about 130 ms (seven full enumerations of 600 options per move). The engine itself was not changed.
+Measured on a 4 CPU container with 4 worker threads and default settings: 145 to 149 games per second for sequential vs sequential (sweeps of 44000 and 60800 games), 25.7 games per second for pipeline vs pipeline (15200 games). Every run prints its own rate. One game is about 80 to 170 turns and 1100 to 2200 key steps. On one core sequential costs about 25 ms per game and pipeline against pipeline about 130 ms (seven enumerations of up to 600 turns per move; profiling shows the time in the enumeration and the progress function). The hot path skips the fall check at wheel angles where no slot of the turned wheel sits on a gate, and runs the full settle only when a transfer that touches the turned wheel can fire. The engine itself was not changed.
+
+## First findings
+
+`results/FINDINGS.md` has the first measurements (null experiment, the placeholder offsets, pipeline against sequential, four offset sweeps with the breakdown by wheel, the other starting orders), with the commands that produced them. `results/<runid>/` holds the summary of each run.
 
 ## Limits and choices
 
