@@ -1,7 +1,7 @@
 {
   "name": "downfall",
   "version": "0.1.0",
-  "description": "Computer version of the two-sided board game Downfall (Slotter). Phase 1: pure-logic engine.",
+  "description": "Computer version of the two-sided board game Downfall (Slotter). Engine plus a single-file solo game.",
   "private": true,
   "type": "module",
   "engines": {
@@ -9,6 +9,8 @@
   },
   "main": "src/engine/index.js",
   "scripts": {
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "build": "node scripts/build.js",
+    "screenshot": "node scripts/screenshot.js"
   }
 }
