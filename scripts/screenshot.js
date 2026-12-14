@@ -19,6 +19,7 @@ import { pathToFileURL } from 'node:url';
 import { createGame } from '../src/engine/game.js';
 import { loadPreset } from '../src/engine/load-node.js';
 import { keysToTray } from './solver.js';
+import { resolveFirstPlayer } from '../src/ui/settings.js';
 import { OUTPUT } from './build.js';
 
 const require = createRequire(import.meta.url);
@@ -310,19 +311,174 @@ async function main() {
   await press(['1']);
   await shot('11-mixed-order');
 
-  // 8. Locked wheel (developer view with two players, the only place a lock exists so far).
-  const lockInfo = () => page.evaluate(() => {
-    const wheels = [...document.querySelectorAll('#board .wheel')];
-    const locked = wheels.map((w, i) => (w.classList.contains('locked') ? i + 1 : 0)).filter((id) => id > 0);
+  // 8. Two players side by side. Both boards are on screen, player 1 left.
+  const duoInfo = () => page.evaluate(() => {
+    const d = window.Downfall;
+    const state = d.game.state;
+    const rect = (node) => {
+      const r = node.getBoundingClientRect();
+      return { x: r.left, y: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
+    };
+    const views = [...document.querySelectorAll('#duo .board-view')];
+    const lockedOn = (view) => [...view.querySelectorAll('.wheel')].map((w, i) => (w.classList.contains('locked') ? i + 1 : 0)).filter((id) => id > 0);
+    const selectedOn = (view) => [...view.querySelectorAll('.wheel')].map((w, i) => (w.classList.contains('selected') ? i + 1 : 0)).filter((id) => id > 0);
+    return {
+      current: state.current,
+      lastTurn: state.lastTurn,
+      selected: state.selected,
+      duoShown: !document.getElementById('duo').hidden && document.getElementById('game').hidden,
+      players: views.map((v) => Number(v.getAttribute('data-player'))),
+      active: views.filter((v) => v.classList.contains('active')).map((v) => Number(v.getAttribute('data-player'))),
+      waiting: views.filter((v) => v.classList.contains('waiting')).map((v) => Number(v.getAttribute('data-player'))),
+      badges: views.map((v) => v.querySelector('.board-badge').textContent),
+      trays: views.map((v) => v.querySelector('.board-tray').textContent),
+      chips: views.map((v) => v.querySelectorAll('.chip').length),
+      locked: views.map(lockedOn),
+      selectedOn: views.map(selectedOn),
+      bodyOpacity: views.map((v) => Number(window.getComputedStyle(v.querySelector('.board-body')).opacity)),
+      rects: views.map(rect),
+      pictures: views.map((v) => rect(v.querySelector('.board-svg'))),
+      top: rect(document.getElementById('duo-top')),
+      bottom: rect(document.getElementById('duo-bottom')),
+      window: { width: window.innerWidth, height: window.innerHeight },
+      scrolls: document.documentElement.scrollHeight > window.innerHeight + 1 || document.documentElement.scrollWidth > window.innerWidth + 1,
+      orientation: d.layout ? d.layout.orientation : null,
+      banner: document.getElementById('duo-turn-banner').textContent,
+      lockedText: document.getElementById('duo-locked').textContent,
+      message: document.getElementById('duo-message').textContent,
+      keysShown: window.getComputedStyle(document.getElementById('duo-keys')).visibility === 'visible',
+      keys: document.getElementById('duo-keys').textContent,
+      log: [...document.querySelectorAll('#duo-log li')].map((li) => li.textContent),
+      notice: document.getElementById('duo-notice').hidden ? null : document.getElementById('duo-notice').textContent,
+      result: document.getElementById('duo-result').hidden ? null : document.getElementById('duo-result-title').textContent + ' / ' + document.getElementById('duo-result-reason').textContent,
+      helpOpen: !document.getElementById('help').hidden,
+      startOpen: !document.getElementById('start').hidden,
+      route: d.lastRoute,
+      actionPlayers: d.game.history.map((entry) => entry.action.player + ':' + entry.action.type),
+      viewMatches: JSON.stringify(d.view.wheels) === JSON.stringify(state.wheels)
+        && JSON.stringify(d.view.sides) === JSON.stringify(state.sides.map((s) => ({ chutes: s.chutes, slots: s.slots, tray: s.tray }))),
+    };
+  });
+  // The two boards are inside the window, between the bars, and do not overlap.
+  const checkLayout = (d, label) => {
+    const [one, two] = d.rects;
+    const inside = d.rects.every((r) => r.x >= 0 && r.right <= d.window.width + 0.5 && r.y >= d.top.bottom - 0.5 && r.bottom <= d.bottom.y + 0.5);
+    check(inside && !d.scrolls, label + ': both boards lie between the top bar and the bottom bar, nothing scrolls');
+    const apart = d.orientation === 'row' ? one.right <= two.x : one.bottom <= two.y;
+    check(apart && Math.abs(one.width - two.width) < 1 && Math.abs(one.height - two.height) < 1, label + ': the boards do not overlap and have the same size (' + Math.round(one.width) + ' x ' + Math.round(one.height) + ', ' + d.orientation + ')');
+    if (d.orientation === 'row') check(one.right <= d.window.width / 2 && two.x >= d.window.width / 2, label + ': player 1 is in the left half, player 2 in the right half');
+    check(d.bottom.bottom <= d.window.height + 0.5 && d.top.height + d.bottom.height < d.window.height * (d.window.width >= 1000 ? 0.25 : 0.32), label + ': the bars take ' + Math.round(d.top.height + d.bottom.height) + ' of ' + d.window.height + ' pixels of height');
+  };
+
+  // 8a. Start screen: the mode list and the options for two players.
+  await page.goto(pageUrl('mode=side_by_side'));
+  await page.waitForFunction(() => window.Downfall);
+  const startInfo = await page.evaluate(() => ({
+    modes: [...document.querySelectorAll('input[name="mode"]')].map((input) => ({ value: input.value, disabled: input.disabled, checked: input.checked, text: input.parentNode.textContent.trim() })),
+    first: document.querySelector('input[name="first"]:checked').value,
+    three: document.getElementById('three-option').checked,
+    penalty: document.getElementById('penalty-option').checked,
+    twoDisabled: document.getElementById('two-player-fieldset').disabled,
+    sound: document.getElementById('sound-option').checked,
+  }));
+  check(startInfo.modes.map((m) => m.value).join() === 'solo,side_by_side,hot_seat,computer', 'the start screen lists four modes');
+  check(startInfo.modes.filter((m) => m.checked).map((m) => m.value).join() === 'side_by_side', 'mode=side_by_side in the address ticks "Two players, side by side"');
+  check(startInfo.modes.filter((m) => m.disabled).map((m) => m.value).join() === 'hot_seat,computer' && startInfo.modes.filter((m) => m.disabled).every((m) => /not built yet/.test(m.text)), 'the hidden mode and the computer opponent are shown, disabled, labelled "not built yet"');
+  check(startInfo.first === '1' && !startInfo.three && !startInfo.penalty && !startInfo.twoDisabled && !startInfo.sound, 'two players: player 1 starts, three-in-a-row limit, classic penalty and sound are off by default');
+  await shot('20-duo-start-screen');
+  await page.keyboard.press('p');
+  check(await page.evaluate(() => document.querySelector('input[name="mode"]:checked').value === 'solo' && document.getElementById('two-player-fieldset').disabled), 'key P ticks solo practice, which greys out the options for two players');
+  await page.keyboard.press('p');
+  check(await page.evaluate(() => document.querySelector('input[name="mode"]:checked').value === 'side_by_side' && !document.getElementById('two-player-fieldset').disabled), 'key P again ticks two players side by side (the modes that are not built are skipped)');
+  // Typing a seed does not trigger the number shortcuts of the start screen.
+  await page.click('#seed-option');
+  await page.keyboard.type('2');
+  check(await page.evaluate(() => document.getElementById('seed-option').value === '2' && document.querySelector('input[name="order"]:checked').value === '1-2-3-4-5'), 'a digit typed in the seed field is not taken as a shortcut');
+  await page.keyboard.press('Backspace');
+  await page.click('input[name="first"][value="2"]');
+  await page.keyboard.press('Enter');
+  await idle();
+  let d = await duoInfo();
+  check(!d.startOpen && d.duoShown && d.players.join() === '1,2', 'Enter starts the game: two boards, player 1 first in the page');
+  check(d.current === 2 && d.active.join() === '2' && d.waiting.join() === '1' && d.banner === 'Player 2 to move', 'player 2 was chosen to start: board 2 is the active one, the banner says "Player 2 to move"');
+  check(await page.evaluate(() => window.Downfall.game.exportLog().setup.firstPlayer === 2 && window.Downfall.game.exportLog().setup.mode === 'two_player'), 'the exported log stores that player 2 started');
+  await shot('21-duo-game-start-player-2-starts');
+
+  // 8b. A game from the address: layout, highlight, key hints.
+  await page.goto(pageUrl('mode=side_by_side&start=1'));
+  await page.waitForFunction(() => window.Downfall && window.Downfall.game);
+  await idle();
+  d = await duoInfo();
+  checkLayout(d, '1280x800');
+  check(d.chips.join() === '10,10', 'each board shows the ten chips of its own player and no others');
+  check(d.active.join() === '1' && d.badges.join() === 'to move,waiting' && d.banner === 'Player 1 to move', 'player 1 is to move: banner, and the badges "to move" and "waiting" on the boards');
+  check(d.bodyOpacity[0] === 1 && d.bodyOpacity[1] < 1 && d.bodyOpacity[1] >= 0.6, 'the waiting board is slightly dimmed (opacity ' + d.bodyOpacity[1] + '), the active one is not');
+  check(d.keysShown && /1 to 5/.test(d.keys) && /Enter/.test(d.keys) && /Player 1 starts/.test(d.message), 'the key hints are shown and the message names the player who starts');
+  check(d.locked.join('|') === '|' && d.lockedText === 'none', 'no wheel is locked before the first turn');
+  check(await page.evaluate(() => new Set([...document.querySelectorAll('[id]')].map((n) => n.id)).size === document.querySelectorAll('[id]').length), 'no element id is used twice in the page (two boards, one document)');
+  await shot('22-duo-game-start-1280x800');
+
+  // 8c. Coupling. Found with the engine: key steps of player 1 on wheel 1 that
+  // make a chip of player 2 change place.
+  let coupled = null;
+  for (const direction of ['right', 'left']) {
+    const trial = createGame({ geometry: presetValues, geometryName: presetName });
+    trial.selectWheel(1);
+    for (let n = 1; n <= 40 && coupled === null; n++) {
+      const r = trial.turn(direction);
+      if (trial.isOver) break;
+      if (r.events.some((e) => e.type === 'chip_moved' && e.side === 2)) coupled = { direction, steps: n };
+    }
+    if (coupled !== null) break;
+  }
+  check(coupled !== null, 'the engine has a turn of player 1 on wheel 1 that moves a chip of player 2' + (coupled ? ' (' + coupled.steps + ' steps ' + coupled.direction + ')' : ''));
+  const arrow = coupled.direction === 'right' ? 'ArrowRight' : 'ArrowLeft';
+  await page.goto(pageUrl('mode=side_by_side&start=1&speed=0.08'));
+  await page.waitForFunction(() => window.Downfall && window.Downfall.game);
+  await page.keyboard.press('1');
+  // Two frames, so that the picture has followed the key.
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  d = await duoInfo();
+  check(d.selectedOn.join('|') === '1|1' && /Player 1: wheel 1 selected/.test(d.message), 'key 1 selects wheel 1 for player 1: it is marked on both boards, the wheel is shared');
+  for (let i = 0; i < coupled.steps; i++) await page.keyboard.press(arrow);
+  // In the middle of the animation: the same wheel turns on both boards, mirrored.
+  const turning = await page.evaluate(() => new Promise((done) => {
+    const angle = (player) => {
+      const rot = document.querySelector('.board-view[data-player="' + player + '"] .wheel g g');
+      const m = /rotate\(([-\d.]+)/.exec(rot.getAttribute('transform') || '');
+      return m ? Number(m[1]) : null;
+    };
+    const samples = [];
+    const tick = () => {
+      const a = angle(1);
+      const b = angle(2);
+      if (a !== null && a !== 0) samples.push([a, b]);
+      if (samples.length >= 6) done(samples);
+      else requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }));
+  check(turning.every(([a, b]) => Math.abs(((a + b) % 360 + 360) % 360) < 0.02 || Math.abs((a + b) - 360) < 0.02), 'while wheel 1 turns, both boards show it at the same moment, mirrored (' + turning.slice(0, 3).map((s) => s.join(' and ')).join(', ') + ')');
+  check(new Set(turning.map((s) => s[0])).size > 1, 'the wheel is moving in these frames (animation, not a jump)');
+  await page.waitForFunction(() => window.Downfall.view.transit !== null && window.Downfall.view.transit.side === 2 && window.Downfall.view.transit.t > 0.5, null, { timeout: 60000 });
+  d = await duoInfo();
+  check(d.current === 1 && d.active.join() === '1', 'player 1 is turning, and a chip of player 2 is on its way on the other board');
+  await shot('23-duo-coupled-chip-moving-on-other-board');
+  await page.evaluate(() => window.Downfall.act({ type: 'fast' }));
+  await idle();
+  d = await duoInfo();
+  check(d.viewMatches && d.log.some((line) => /player 2: (green|white) \d from/.test(line)), 'the log names the player whose chip moved: ' + JSON.stringify(d.log));
+
+  // 8d. Alternating turns with a locked wheel. One keyboard, one set of keys.
+  await page.goto(pageUrl('mode=side_by_side&start=1&fast=1'));
+  await page.waitForFunction(() => window.Downfall && window.Downfall.game);
+  const lockLook = () => page.evaluate(() => {
+    const wheels = [...document.querySelectorAll('.board-view.active .wheel')];
     const style = (node, name) => (node ? window.getComputedStyle(node)[name] : null);
     const first = wheels.find((w) => w.classList.contains('locked'));
     const free = wheels.find((w) => !w.classList.contains('locked'));
     return {
-      locked,
-      current: window.Downfall.game.currentPlayer,
-      lastTurn: window.Downfall.game.state.lastTurn,
-      panel: document.getElementById('status-locked').textContent,
-      hatch: document.querySelectorAll('#board pattern').length,
+      hatch: document.querySelectorAll('#duo pattern').length,
       padlock: first ? style(first.querySelector('.lock-body'), 'visibility') : null,
       veil: first ? style(first.querySelector('.lock-veil'), 'visibility') : null,
       lockedFill: first ? style(first.querySelector('.wheel-disc'), 'fill') : null,
@@ -334,36 +490,139 @@ async function main() {
     const m = /rgb\((\d+), (\d+), (\d+)\)/.exec(fill || '');
     return m !== null && Math.max(m[1], m[2], m[3]) - Math.min(m[1], m[2], m[3]) <= 12;
   };
-  await page.goto(pageUrl('dev=two_player&start=1&fast=1'));
-  await page.waitForFunction(() => window.Downfall && window.Downfall.game);
-  let lock = await lockInfo();
-  check(lock.locked.length === 0, 'two players: no wheel is locked before the first turn');
-  await press(['4', 'ArrowRight', 'ArrowLeft', 'Enter']);
-  lock = await lockInfo();
-  check(lock.current === 2 && lock.lastTurn.player === 1 && lock.lastTurn.wheel === 4 && lock.locked.join() === '4' && lock.panel === '4', 'player 1 turned wheel 4: for player 2 wheel 4 and no other is locked');
-  check(lock.hatch === 0 && isGrey(lock.lockedFill) && !isGrey(lock.freeFill) && lock.veil === 'visible', 'the locked wheel is plain grey, without hatching (' + lock.lockedFill + ', other wheels ' + lock.freeFill + ')');
-  check(lock.padlock === 'visible' && lock.freePadlock === 'hidden', 'the padlock is shown on the locked wheel only');
+  await press(['4', 'ArrowRight', 'ArrowLeft']);
+  d = await duoInfo();
+  check(d.current === 1 && d.route.scope === 'player' && d.route.player === 1, 'the keys of a move are routed to player 1, the player to move');
+  await press(['Enter']);
+  d = await duoInfo();
+  check(d.current === 2 && d.active.join() === '2' && d.waiting.join() === '1' && d.banner === 'Player 2 to move' && d.badges.join() === 'waiting,to move', 'Enter passes the move: the roles switch, board 2 is active, board 1 waits');
+  check(d.lastTurn.player === 1 && d.lastTurn.wheel === 4 && d.locked.join('|') === '4|4' && d.lockedText === '4', 'player 1 turned wheel 4: wheel 4 and no other is locked for player 2, greyed out on both boards');
+  let look = await lockLook();
+  check(look.hatch === 0 && isGrey(look.lockedFill) && !isGrey(look.freeFill) && look.veil === 'visible', 'the locked wheel is plain grey, without hatching (' + look.lockedFill + ', other wheels ' + look.freeFill + ')');
+  check(look.padlock === 'visible' && look.freePadlock === 'hidden', 'the padlock is shown on the locked wheel only');
   await press(['4']);
-  s = await info();
-  check(/Wheel 4 is locked/.test(s.message) && /other player has just turned it/.test(s.message) && s.selected === null, 'key 4 is refused and the message line says why: "' + s.message + '"');
-  await shot('12-locked-wheel-dev-view');
+  d = await duoInfo();
+  check(d.selected === null && /Wheel 4 is locked/.test(d.message) && /player 1 has just turned it/.test(d.message) && /Player 2, choose another wheel/.test(d.message), 'key 4 is refused and the message says why: "' + d.message + '"');
+  await shot('24-duo-locked-wheel-player-2-to-move');
   await press(['2', 'ArrowRight', 'ArrowLeft', 'Enter']);
-  lock = await lockInfo();
-  check(lock.current === 1 && lock.locked.join() === '2', 'player 2 turned wheel 2: for player 1 wheel 2 is locked and wheel 4 is free again');
-  await press(['z']);
-  lock = await lockInfo();
-  check(lock.current === 2 && lock.locked.join() === '4', 'undo of that move: player 2 is to move and wheel 4 is locked again');
-  await shot('12a-locked-wheel-player-2-side');
+  d = await duoInfo();
+  check(d.current === 1 && d.active.join() === '1' && d.locked.join('|') === '2|2', 'player 2 turned wheel 2: player 1 is to move, wheel 2 is locked and wheel 4 is free again');
+  await press(['3', 'ArrowLeft']);
+  await shot('25-duo-player-1-turning-wheel-3');
+  await press(['ArrowRight', 'Enter', '5', 'ArrowRight', 'ArrowLeft', 'Enter']);
+  d = await duoInfo();
+  // By construction there is one set of keys and no way to name a player: every
+  // recorded action belongs to the player who was to move at that moment.
+  let expectedPlayer = 1;
+  let allByMover = true;
+  for (const entry of d.actionPlayers) {
+    const [player, type] = entry.split(':');
+    if (Number(player) !== expectedPlayer) allByMover = false;
+    if (type === 'end') expectedPlayer = expectedPlayer === 1 ? 2 : 1;
+  }
+  check(allByMover && d.actionPlayers.length === 16 && d.current === 1, 'four turns, 16 key presses: every action was recorded for the player to move, and each Enter switched the player (' + d.actionPlayers.filter((a) => /end/.test(a)).join(' ') + ')');
+  // Even an action that names the other player is carried out for the player to move.
+  await page.evaluate(() => window.Downfall.act({ type: 'select', wheel: 1, player: 2 }));
+  d = await duoInfo();
+  check(d.actionPlayers[d.actionPlayers.length - 1] === '1:select' && d.route.player === 1, 'an action cannot name a player: a selection asked "for player 2" is player 1\'s, who is to move');
+  check(await page.evaluate(() => document.querySelectorAll('#duo input, #duo button, #duo select, #duo textarea').length === 0), 'the game page has no second control set: no input element at all, only the one keyboard');
+  // Undo by wheel move goes back across the players.
+  await press(['z', 'z']);
+  d = await duoInfo();
+  check(d.current === 2 && d.active.join() === '2' && d.locked.join('|') === '3|3' && d.viewMatches, 'Z twice: back to player 2 to move, with wheel 3 locked again');
+  await press(['y']);
+  d = await duoInfo();
+  check(d.current === 1 && d.locked.join('|') === '5|5' && d.viewMatches, 'Y redoes the turn of player 2');
 
-  // The same with wheel 5, and then the exception: the last chip of the
-  // player to move sits in wheel 5, so wheel 5 is not locked.
-  await page.goto(pageUrl('dev=two_player&start=1&fast=1'));
+  // 8e. Help overlay.
+  await press(['h']);
+  d = await duoInfo();
+  check(d.helpOpen && await page.evaluate(() => document.querySelectorAll('#help-hints tr').length >= 12 && /now player 1/.test(document.getElementById('help-who').textContent) && /Two players side by side/.test(document.getElementById('help-setup').textContent)), 'H opens the key list, which says whose keys they are now and lists the settings of the game');
+  await shot('26-duo-help-overlay');
+  const before8e = d.actionPlayers.length;
+  await press(['2', 'ArrowRight', 'Enter', 'r']);
+  d = await duoInfo();
+  check(d.helpOpen && d.actionPlayers.length === before8e, 'while the key list is open the game takes no key');
+  await press(['Escape']);
+  d = await duoInfo();
+  check(!d.helpOpen && !d.startOpen, 'Esc closes the key list and does not leave the game');
+  await page.keyboard.press('?');
+  check(await page.evaluate(() => !document.getElementById('help').hidden), 'the question mark opens the key list too');
+  await page.keyboard.press('?');
+  check(await page.evaluate(() => document.getElementById('help').hidden), 'and closes it');
+
+  // 8f. A reusable board with a visible flag (for the later hidden mode).
+  await page.evaluate(() => window.Downfall.boards[1].setVisible(false));
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  check(await page.evaluate(() => {
+    const view = document.querySelector('.board-view[data-player="2"]');
+    return window.Downfall.boards[1].visible === false && window.Downfall.boards[0].visible === true
+      && window.getComputedStyle(view.querySelector('.board-svg')).visibility === 'hidden' && !view.querySelector('.board-cover').hidden
+      && view.querySelector('.board-tray').textContent === 'Tray hidden';
+  }), 'check of the code structure only: a single board can be switched to hidden (not used by this mode)');
+  await shot('27-check-board-visible-flag-off');
+  await page.evaluate(() => window.Downfall.boards[1].setVisible(true));
+
+  // 8g. Loss by wrong order, forced by the other player. Check set-up: the
+  // engine state is edited from this script. Player 1 has blue 1 in the tray
+  // and blue 3 in a slot of wheel 5. Player 2 is to move and turns wheel 5.
+  const chipThreeInWheel5 = (game, slot) => {
+    const side = game.state.sides[0];
+    for (const chute of ['left', 'right']) side.chutes[chute] = side.chutes[chute].filter((id) => id !== 'p1c1n1' && id !== 'p1c1n3');
+    side.slots = side.slots.map((slots) => slots.map((id) => (id === 'p1c1n1' || id === 'p1c1n3' ? null : id)));
+    side.tray = ['p1c1n1'];
+    side.slots[4][slot] = 'p1c1n3';
+  };
+  let forced = null;
+  for (let slot = 0; slot < 5 && forced === null; slot++) {
+    for (const direction of ['right', 'left']) {
+      const trial = createGame({ geometry: presetValues, geometryName: presetName, firstPlayer: 2 });
+      chipThreeInWheel5(trial, slot);
+      trial.selectWheel(5);
+      let n = 0;
+      while (!trial.isOver && n < 40) {
+        trial.turn(direction);
+        n += 1;
+      }
+      // At least three steps, so that the picture shows the wheel turning first.
+      if (trial.isOver && n >= 3 && trial.result.winner === 2 && trial.result.reason === 'wrong_order' && forced === null) forced = { slot, direction, steps: n };
+    }
+  }
+  check(forced !== null, 'the engine has a position in which player 2 forces a chip of player 1 out of order' + (forced ? ' (slot ' + (forced.slot + 1) + ', ' + forced.steps + ' steps ' + forced.direction + ')' : ''));
+  await page.goto(pageUrl('mode=side_by_side&first=2&start=1&sound=on'));
   await page.waitForFunction(() => window.Downfall && window.Downfall.game);
-  await press(['5', 'ArrowRight', 'ArrowLeft', 'Enter']);
-  lock = await lockInfo();
-  check(lock.locked.join() === '5', 'player 1 turned wheel 5: wheel 5 is locked for player 2');
-  // Check set-up only: the engine state is edited so that player 2 has nine
-  // chips in the tray, in order, and the last one in a slot of wheel 5.
+  await page.evaluate('(' + chipThreeInWheel5.toString() + ')(window.Downfall.game, ' + forced.slot + ')');
+  // A selection and its undo make the picture follow the edited state.
+  await press(['1', 'z']);
+  d = await duoInfo();
+  check(d.current === 2 && d.trays.join() === 'Tray 1 of 10,Tray 0 of 10' && d.viewMatches, 'loss set-up: player 2 is to move, player 1 has one chip in the tray');
+  const setUpRects = d.rects;
+  await press(['5', ...new Array(forced.steps).fill(forced.direction === 'right' ? 'ArrowRight' : 'ArrowLeft')]);
+  d = await duoInfo();
+  s = await info();
+  check(s.result && s.result.winner === 2 && s.result.loser === 1 && s.result.reason === 'wrong_order', 'player 2 turned wheel 5 and player 1\'s chip 3 fell into the tray after chip 1: the game is over');
+  check(d.result === "Player 2 wins / Player 1's blue chip 3 reached the tray before blue chip 2.", 'the banner over both boards says who won and why: "' + d.result + '"');
+  check(d.banner === 'Game over: player 2 wins' && d.badges.join() === 'lost,winner' && !d.keysShown && d.active.length === 0, 'the top banner and the badges on the boards name the winner');
+  const resultBox = await page.evaluate(() => {
+    const r = document.getElementById('duo-result').getBoundingClientRect();
+    const stage = document.getElementById('duo-stage').getBoundingClientRect();
+    return { centre: (r.left + r.right) / 2, stageCentre: (stage.left + stage.right) / 2, left: r.left, right: r.right };
+  });
+  check(Math.abs(resultBox.centre - resultBox.stageCentre) < 2 && resultBox.left < d.rects[0].right && resultBox.right > d.rects[1].x, 'the banner is centred over both boards');
+  audio = await page.evaluate(() => window.Downfall.soundStats);
+  check(audio.lastError === null && audio.played.lose === 1 && !audio.played.win && audio.played.click > 0 && audio.played.tray === 1, 'two players use the same sounds: clicks, the tray, and the lose tune once (' + JSON.stringify(audio.played) + ')');
+  check(JSON.stringify(d.rects) === JSON.stringify(setUpRects), 'the boards keep their place and size when the game ends');
+  await shot('28-duo-loss-wrong-order');
+  await press(['ArrowRight']);
+  d = await duoInfo();
+  check(/game is over/.test(d.message), 'keys after the end are refused with a message');
+  await press(['z']);
+  d = await duoInfo();
+  check(d.result === null && d.current === 2 && d.active.join() === '2' && d.viewMatches, 'Z steps back out of the finished game: the banner is gone, player 2 is to move again');
+
+  // 8h. The wheel 5 exception: the last chip of the player to move sits in
+  // wheel 5, so wheel 5 is not locked. Check set-up: the engine state is edited
+  // so that player 2 has nine chips in the tray, in order, and the last one in wheel 5.
   const lastChipInWheel5 = (game, slot) => {
     const side = game.state.sides[1];
     const ids = Object.values(game.chips).filter((c) => c.owner === 2).sort((a, b) => a.colour - b.colour || a.number - b.number).map((c) => c.id);
@@ -385,22 +644,103 @@ async function main() {
     if (!trial.isOver && trial.state.sides[1].slots[4][slot] !== null && trial.legalWheels().includes(5)) keepSlot = slot;
   }
   check(keepSlot >= 0, 'the engine has a position for the wheel 5 exception (slot ' + (keepSlot + 1) + ')');
+  // dev=two_player is the old name of the mode and still works.
   await page.goto(pageUrl('dev=two_player&start=1&fast=1'));
   await page.waitForFunction(() => window.Downfall && window.Downfall.game);
+  check(await page.evaluate(() => window.Downfall.settings.mode === 'side_by_side' && !document.getElementById('duo').hidden), 'dev=two_player in the address is an alias of mode=side_by_side');
+  await press(['5', 'ArrowRight', 'ArrowLeft', 'Enter']);
+  d = await duoInfo();
+  check(d.locked.join('|') === '5|5', 'player 1 turned wheel 5: wheel 5 is locked for player 2');
+  await page.goto(pageUrl('mode=side_by_side&start=1&fast=1'));
+  await page.waitForFunction(() => window.Downfall && window.Downfall.game);
   await page.evaluate('(' + lastChipInWheel5.toString() + ')(window.Downfall.game, ' + keepSlot + ')');
-  // A selection and its undo make the picture follow the edited state.
   await press(['1', 'z', '5', 'ArrowRight', 'ArrowLeft', 'Enter']);
-  lock = await lockInfo();
-  s = await info();
-  check(lock.current === 2 && lock.lastTurn.wheel === 5 && lock.lastTurn.player === 1, 'exception set-up: player 1 has just turned wheel 5, player 2 is to move');
-  check(await page.evaluate(() => window.Downfall.game.state.sides[1].tray.length === 9 && window.Downfall.game.state.sides[1].slots[4].filter((id) => id !== null).length === 1), 'exception set-up: the last chip of player 2 is in wheel 5');
-  check(lock.locked.length === 0 && lock.panel === 'none' && lock.freePadlock === 'hidden', 'exception: wheel 5 is not locked and not greyed out');
+  d = await duoInfo();
+  check(d.current === 2 && d.lastTurn.wheel === 5 && d.lastTurn.player === 1, 'exception set-up: player 1 has just turned wheel 5, player 2 is to move');
+  check(d.trays[1] === 'Tray 9 of 10' && await page.evaluate(() => window.Downfall.game.state.sides[1].slots[4].filter((id) => id !== null).length === 1), 'exception set-up: the last chip of player 2 is in wheel 5');
+  look = await lockLook();
+  check(d.locked.join('|') === '|' && d.lockedText === 'none' && look.freePadlock === 'hidden', 'exception: wheel 5 is not locked and not greyed out');
   await press(['5']);
-  s = await info();
-  check(s.selected === 5 && /Wheel 5 selected/.test(s.message), 'exception: player 2 can select wheel 5');
-  await shot('12b-wheel-5-exception-not-locked');
+  d = await duoInfo();
+  check(d.selected === 5 && /Player 2: wheel 5 selected/.test(d.message), 'exception: player 2 can select wheel 5');
+  await shot('29-duo-wheel-5-exception-not-locked');
 
-  // 9. Other window sizes.
+  // 8i. Optional rules from the address: classic penalty and three in a row.
+  await page.goto(pageUrl('mode=side_by_side&start=1&fast=1&penalty=1'));
+  await page.waitForFunction(() => window.Downfall && window.Downfall.game);
+  check(await page.evaluate(() => window.Downfall.game.rules.classicPenalty === true && window.Downfall.game.rules.threeInARowLimit === false), 'penalty=1 in the address switches the classic penalty on');
+  await press(['4', 'ArrowRight', 'ArrowLeft', 'Enter', '4']);
+  d = await duoInfo();
+  check(d.selected === 4 && /classic penalty/.test(d.message) && /miss your next turn/.test(d.message), 'classic penalty: the wheel player 1 just turned can be selected, with a warning: "' + d.message + '"');
+  await press(['ArrowRight', 'ArrowLeft', 'Enter']);
+  d = await duoInfo();
+  check(d.current === 1 && d.notice !== null && /Player 2 turned wheel 4, which player 1 had just turned/.test(d.notice) && /player 2 misses the next turn/.test(d.notice), 'classic penalty: a notice across the boards says that player 2 will miss a turn');
+  await shot('30-duo-classic-penalty-announced');
+  await press(['3', 'ArrowRight', 'ArrowLeft', 'Enter']);
+  d = await duoInfo();
+  check(d.current === 1 && d.active.join() === '1' && d.banner === 'Player 1 to move', 'classic penalty: after player 1\'s turn player 2 is skipped, player 1 moves again');
+  check(d.notice === 'Player 2 misses this turn (classic penalty). Player 1 moves again.' && d.message === d.notice && d.log.some((line) => /misses this turn/.test(line)), 'classic penalty: the missed turn is said across the boards, in the message line and in the log');
+  await shot('31-duo-classic-penalty-turn-missed');
+  await press(['2']);
+  d = await duoInfo();
+  check(d.notice === null && d.selected === 2, 'the notice goes away with the next move');
+
+  await page.goto(pageUrl('mode=side_by_side&start=1&fast=1&three=1'));
+  await page.waitForFunction(() => window.Downfall && window.Downfall.game);
+  // Player 1 turns wheel 1 three turns in a row, player 2 alternates between 2 and 3.
+  await press(['1', 'ArrowRight', 'ArrowLeft', 'Enter', '2', 'ArrowRight', 'ArrowLeft', 'Enter']);
+  await press(['1', 'ArrowRight', 'ArrowLeft', 'Enter', '3', 'ArrowRight', 'ArrowLeft', 'Enter']);
+  await press(['1', 'ArrowRight', 'ArrowLeft', 'Enter', '2', 'ArrowRight', 'ArrowLeft', 'Enter', '1']);
+  d = await duoInfo();
+  check(d.current === 1 && d.selected === null && d.locked[0].includes(1) && /three turns in a row/.test(d.message), 'three=1: after three turns in a row on wheel 1, player 1 cannot select it a fourth time: "' + d.message + '"');
+
+  // 8j. Random starting player from a seed: the same seed, the same player.
+  for (const seed of [5, 6, 7, 8]) {
+    const expected = resolveFirstPlayer('random', seed);
+    await page.goto(pageUrl('mode=side_by_side&first=random&seed=' + seed + '&start=1&fast=1'));
+    await page.waitForFunction(() => window.Downfall && window.Downfall.game);
+    const got = await page.evaluate(() => ({ current: window.Downfall.game.currentPlayer, setup: window.Downfall.game.exportLog().setup, help: document.getElementById('help-setup').textContent }));
+    check(got.current === expected && got.setup.firstPlayer === expected && got.setup.seed === seed && new RegExp('player ' + expected + ' starts \\(drawn at random, seed ' + seed + '\\)').test(got.help), 'first=random&seed=' + seed + ': player ' + expected + ' starts, and the log stores the player and the seed');
+  }
+  await page.goto(pageUrl('mode=side_by_side&first=random&start=1&fast=1'));
+  await page.waitForFunction(() => window.Downfall && window.Downfall.game);
+  check(await page.evaluate(() => {
+    const setup = window.Downfall.game.exportLog().setup;
+    return Number.isInteger(setup.seed) && (setup.firstPlayer === 1 || setup.firstPlayer === 2) && window.Downfall.game.currentPlayer === setup.firstPlayer;
+  }), 'first=random without a seed: a seed is drawn and stored in the log with the player who starts');
+
+  // 8k. Two players in other window sizes.
+  await page.setViewportSize({ width: 1024, height: 640 });
+  await page.goto(pageUrl('mode=side_by_side&start=1&fast=1'));
+  await page.waitForFunction(() => window.Downfall && window.Downfall.game);
+  await press(['4', 'ArrowRight', 'ArrowLeft', 'Enter', '4']);
+  d = await duoInfo();
+  checkLayout(d, '1024x640');
+  check(d.pictures.every((p) => p.height >= 400), '1024x640: the board pictures are ' + Math.round(d.pictures[0].height) + ' pixels high');
+  await shot('32-duo-1024x640');
+  await press(['h']);
+  await shot('33-duo-help-1024x640');
+  await press(['h', 'Escape']);
+  await shot('34-duo-start-screen-1024x640');
+  await press(['Escape']);
+  await page.setViewportSize({ width: 700, height: 900 });
+  await press(['2', 'ArrowRight']);
+  d = await duoInfo();
+  checkLayout(d, '700x900 portrait');
+  await shot('35-duo-portrait-700x900');
+  await page.setViewportSize({ width: 420, height: 800 });
+  await press(['ArrowLeft']);
+  d = await duoInfo();
+  checkLayout(d, '420x800 narrow portrait');
+  check(await page.evaluate(() => [...document.querySelectorAll('.board-view')].every((view) => {
+    const badge = view.querySelector('.board-badge').getBoundingClientRect();
+    const box = view.getBoundingClientRect();
+    return badge.width > 0 && badge.right <= box.right && badge.left >= box.left;
+  })), '420x800: the badges "to move" and "waiting" still fit on the narrow boards');
+  await shot('36-duo-narrow-portrait-420x800');
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  // 9. Solo practice in other window sizes.
   await page.setViewportSize({ width: 1024, height: 640 });
   await page.goto(pageUrl('start=1&fast=1'));
   await page.waitForFunction(() => window.Downfall && window.Downfall.game);
