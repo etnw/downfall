@@ -51,13 +51,19 @@ export function applyEvent(view, event) {
 // Turn the events of one action into steps for the animator.
 // viewSide is the player (1 or 2) whose side is on screen: chips of the other
 // side are never shown, but their hand-overs are still heard.
+// viewSides replaces it when more than one side is on screen (two players
+// side by side: [1, 2]). Then every chip move is shown, and the end of the
+// game has one sound: the win tune for a finished game, the lose tune for a
+// chip out of order.
 // Steps:
 //   { kind: 'rotate', wheel, delta, toAngle, duration, cue }  sub-steps merged
 //   { kind: 'move', event, visible, duration, cue, cueAt }     a chip changes place
 //   { kind: 'event', event, cue }                              everything else
 // cue is a sound name or null: 'click', 'tick', 'tray', 'win', 'lose'.
 // With keyStep true the first rotation carries the click of the key step.
-export function buildSteps(events, { viewSide = 1, timing = DEFAULT_TIMING, keyStep = false } = {}) {
+export function buildSteps(events, { viewSide = 1, viewSides = null, timing = DEFAULT_TIMING, keyStep = false } = {}) {
+  const sides = viewSides || [viewSide];
+  const both = sides.length > 1;
   const steps = [];
   let clicked = !keyStep;
   for (const event of events) {
@@ -79,7 +85,7 @@ export function buildSteps(events, { viewSide = 1, timing = DEFAULT_TIMING, keyS
         clicked = true;
       }
     } else if (event.type === 'chip_moved') {
-      const visible = event.side === viewSide;
+      const visible = sides.includes(event.side);
       const toTray = event.to.type === 'tray';
       steps.push({
         kind: 'move',
@@ -92,8 +98,13 @@ export function buildSteps(events, { viewSide = 1, timing = DEFAULT_TIMING, keyS
       });
     } else {
       let cue = null;
-      if (event.type === 'win' && event.player === viewSide) cue = 'win';
-      if (event.type === 'loss' && event.player === viewSide) cue = 'lose';
+      if (both) {
+        if (event.type === 'win' && event.reason === 'finished') cue = 'win';
+        if (event.type === 'loss' && event.reason === 'wrong_order') cue = 'lose';
+      } else {
+        if (event.type === 'win' && event.player === viewSide) cue = 'win';
+        if (event.type === 'loss' && event.player === viewSide) cue = 'lose';
+      }
       steps.push({ kind: 'event', event, cue });
     }
   }

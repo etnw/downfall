@@ -15,6 +15,16 @@ export const KEY_HINTS = [
   { keys: 'M', text: 'switch the sound on or off, now:', flag: 'sound' },
   { keys: 'F', text: 'fast mode, no animation', flag: 'fast' },
   { keys: 'D', text: 'debug, show contact points', flag: 'debug' },
+  { keys: 'H or ?', text: 'show or hide this key list' },
+];
+
+// The few keys shown next to the boards for the player to move.
+export const SHORT_HINTS = [
+  { keys: '1 to 5', text: 'select wheel' },
+  { keys: 'Left / Right', text: 'turn' },
+  { keys: 'Enter', text: 'end turn' },
+  { keys: 'Z', text: 'undo' },
+  { keys: 'H', text: 'all keys' },
 ];
 
 // Translate a key press into an action, or null when the key means nothing.
@@ -22,7 +32,7 @@ export const KEY_HINTS = [
 // Actions: { type: 'select', wheel }, { type: 'turn', direction }, { type: 'end' },
 // { type: 'undo' } and { type: 'redo' } (one wheel move), { type: 'undo_step' }
 // and { type: 'redo_step' } (one single action), { type: 'restart' }, { type: 'menu' },
-// { type: 'sound' }, { type: 'fast' }, { type: 'debug' }.
+// { type: 'sound' }, { type: 'fast' }, { type: 'debug' }, { type: 'help' }.
 export function keyToAction(event, wheelCount = 5) {
   if (!event || typeof event.key !== 'string' || event.altKey) return null;
   const key = event.key;
@@ -52,5 +62,6 @@ export function keyToAction(event, wheelCount = 5) {
   if (lower === 'm') return { type: 'sound' };
   if (lower === 'f') return { type: 'fast' };
   if (lower === 'd') return { type: 'debug' };
+  if (lower === 'h' || key === '?') return { type: 'help' };
   return null;
 }

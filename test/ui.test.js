@@ -5,8 +5,37 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame } from '../src/engine/game.js';
 import { resolvePreset, slotAngle } from '../src/engine/geometry.js';
-import { keyToAction, KEY_HINTS } from '../src/ui/keymap.js';
-import { parseQuery, defaultSettings, gameOptions, pickGeometry, geometryNote, formatTime, moveText, ORDER_LABELS, VARIANT_LABELS } from '../src/ui/settings.js';
+import { keyToAction, KEY_HINTS, SHORT_HINTS } from '../src/ui/keymap.js';
+import {
+  parseQuery,
+  defaultSettings,
+  gameOptions,
+  pickGeometry,
+  geometryNote,
+  formatTime,
+  moveText,
+  needsStartSeed,
+  resolveFirstPlayer,
+  setupText,
+  ORDER_LABELS,
+  VARIANT_LABELS,
+  MODE_LIST,
+  FIRST_PLAYERS,
+  FIRST_PLAYER_LABELS,
+} from '../src/ui/settings.js';
+import {
+  BOARD_HEADER,
+  BOARD_PAD,
+  BOARD_GAP,
+  PLAYER_ACTIONS,
+  layoutBoards,
+  routeAction,
+  eventBoards,
+  turnBanner,
+  wrongOrderDetail,
+  resultText,
+  penaltyText,
+} from '../src/ui/duo.js';
 import {
   polar,
   viewRotation,
@@ -23,7 +52,7 @@ import { createSound } from '../src/ui/sound.js';
 import { DEFAULT_TIMING, viewFromState, applyEvent, buildSteps, Animator } from '../src/ui/animation.js';
 import { STARTING_ORDERS, VARIANTS } from '../src/engine/setup.js';
 import { loadGeometryFile } from '../src/engine/load-node.js';
-import { columnGeometry, miniGeometry, gapGeometry, miniScript } from './helpers.js';
+import { columnGeometry, miniGeometry, gapGeometry, miniScript, playTurn, putChip, trayChip } from './helpers.js';
 
 const near = (a, b, text) => assert.ok(Math.abs(a - b) < 1e-6, (text || 'value') + ': ' + a + ' is not ' + b);
 
@@ -65,6 +94,16 @@ test('keys: restart, start screen, sound, fast, debug in either letter case', ()
     assert.deepEqual(keyToAction({ key: key.toUpperCase(), shiftKey: true }), { type });
   }
   assert.deepEqual(keyToAction({ key: 'Escape' }), { type: 'menu' });
+});
+
+test('keys: H and the question mark open the key list', () => {
+  assert.deepEqual(keyToAction({ key: 'h' }), { type: 'help' });
+  assert.deepEqual(keyToAction({ key: 'H', shiftKey: true }), { type: 'help' });
+  assert.deepEqual(keyToAction({ key: '?', shiftKey: true }), { type: 'help' });
+  assert.equal(keyToAction({ key: 'h', ctrlKey: true }), null);
+  assert.ok(KEY_HINTS.some((h) => /H/.test(h.keys) && /key list/.test(h.text)));
+  // The short list next to the boards names the keys of a move and the way to the full list.
+  assert.deepEqual(SHORT_HINTS.map((h) => h.keys), ['1 to 5', 'Left / Right', 'Enter', 'Z', 'H']);
 });
 
 test('keys: browser shortcuts and unknown keys are left alone', () => {
@@ -198,7 +237,98 @@ test('settings: the query string picks order, variant and switches', () => {
   assert.equal(s.seed, 42);
   assert.equal(s.chuteA, 'right');
   assert.equal(s.speed, 0.5);
-  assert.equal(parseQuery('?dev=two_player').mode, 'two_player');
+  // dev=two_player used to give the mode 'two_player', a developer view that
+  // showed one side at a time. It is now an alias of the side by side mode.
+  assert.equal(parseQuery('?dev=two_player').mode, 'side_by_side');
+});
+
+// ---- two players: start options ----
+
+test('settings: the mode comes from the query string, modes that are not built are ignored', () => {
+  assert.equal(parseQuery('?mode=side_by_side').mode, 'side_by_side');
+  assert.equal(parseQuery('?mode=solo').mode, 'solo');
+  assert.equal(parseQuery('?dev=two_player&mode=solo').mode, 'solo');
+  for (const mode of ['hot_seat', 'computer', 'two_player', 'nonsense', '']) {
+    assert.equal(parseQuery('?mode=' + mode).mode, 'solo', mode);
+  }
+  assert.deepEqual(MODE_LIST.map((m) => m.id), ['solo', 'side_by_side', 'hot_seat', 'computer']);
+  assert.deepEqual(MODE_LIST.filter((m) => m.built).map((m) => m.id), ['solo', 'side_by_side']);
+  for (const m of MODE_LIST) assert.ok(m.label);
+});
+
+test('settings: who starts and the optional rules come from the query string, all off by default', () => {
+  const d = defaultSettings();
+  assert.equal(d.firstPlayer, 1);
+  assert.equal(d.threeInARowLimit, false);
+  assert.equal(d.classicPenalty, false);
+  assert.equal(parseQuery('?first=2').firstPlayer, 2);
+  assert.equal(parseQuery('?first=1').firstPlayer, 1);
+  assert.equal(parseQuery('?first=random').firstPlayer, 'random');
+  for (const bad of ['3', '0', 'two', 'Random', '']) assert.equal(parseQuery('?first=' + bad).firstPlayer, 1, bad);
+  const s = parseQuery('?mode=side_by_side&first=random&seed=9&three=1&penalty=1');
+  assert.equal(s.mode, 'side_by_side');
+  assert.equal(s.seed, 9);
+  assert.equal(s.threeInARowLimit, true);
+  assert.equal(s.classicPenalty, true);
+  assert.equal(parseQuery('?three=0&penalty=no').threeInARowLimit, false);
+  assert.equal(parseQuery('?three=0&penalty=no').classicPenalty, false);
+  assert.deepEqual(FIRST_PLAYERS, [1, 2, 'random']);
+  for (const first of FIRST_PLAYERS) assert.ok(FIRST_PLAYER_LABELS[first]);
+});
+
+test('settings: a random starting player is drawn from the seed, the same seed gives the same player', () => {
+  assert.equal(resolveFirstPlayer(1, 5), 1);
+  assert.equal(resolveFirstPlayer(2, 5), 2);
+  const drawn = [];
+  for (let seed = 0; seed < 40; seed++) {
+    const player = resolveFirstPlayer('random', seed);
+    assert.ok(player === 1 || player === 2);
+    assert.equal(resolveFirstPlayer('random', seed), player, 'seed ' + seed);
+    drawn.push(player);
+  }
+  assert.ok(drawn.includes(1) && drawn.includes(2), 'both players are drawn over 40 seeds');
+  // Without a seed the draw is still defined. The page always sets one.
+  assert.equal(resolveFirstPlayer('random', null), resolveFirstPlayer('random', 0));
+  assert.equal(needsStartSeed({ ...defaultSettings(), mode: 'side_by_side', firstPlayer: 'random' }), true);
+  assert.equal(needsStartSeed({ ...defaultSettings(), mode: 'side_by_side', firstPlayer: 2 }), false);
+  assert.equal(needsStartSeed({ ...defaultSettings(), firstPlayer: 'random' }), false);
+});
+
+test('settings: side by side starts a two-player game of the engine with the chosen starter and rules', () => {
+  const geometry = { name: 'mini', preset: miniGeometry() };
+  const two = { ...defaultSettings(), mode: 'side_by_side' };
+  let game = createGame(gameOptions(two, geometry));
+  assert.equal(game.rules.mode, 'two_player');
+  assert.equal(game.currentPlayer, 1);
+  assert.equal(game.rules.threeInARowLimit, false);
+  assert.equal(game.rules.classicPenalty, false);
+  game = createGame(gameOptions({ ...two, firstPlayer: 2, threeInARowLimit: true, classicPenalty: true }, geometry));
+  assert.equal(game.currentPlayer, 2);
+  assert.equal(game.rules.threeInARowLimit, true);
+  assert.equal(game.rules.classicPenalty, true);
+  // Random: the engine gets the drawn player, and the log keeps it and the seed.
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
+    game = createGame(gameOptions({ ...two, firstPlayer: 'random', seed }, geometry));
+    assert.equal(game.currentPlayer, resolveFirstPlayer('random', seed));
+    assert.equal(game.exportLog().setup.firstPlayer, game.currentPlayer);
+    assert.equal(game.exportLog().setup.seed, seed);
+  }
+  // Solo ignores the options for two players.
+  game = createGame(gameOptions({ ...defaultSettings(), firstPlayer: 2, threeInARowLimit: true, classicPenalty: true }, geometry));
+  assert.equal(game.rules.mode, 'solo');
+  assert.equal(game.currentPlayer, 1);
+  assert.equal(game.rules.threeInARowLimit, false);
+});
+
+test('settings: the line about a game names mode, rules, order, starter and optional rules', () => {
+  assert.equal(setupText(defaultSettings(), 1), 'Solo practice, standard rules, order 1-2-3-4-5');
+  const two = { ...defaultSettings(), mode: 'side_by_side', firstPlayer: 'random', seed: 12, classicPenalty: true };
+  const text = setupText(two, 2);
+  assert.ok(/Two players side by side/.test(text));
+  assert.ok(/player 2 starts \(drawn at random, seed 12\)/.test(text));
+  assert.ok(/three-in-a-row limit off/.test(text) && /classic penalty on/.test(text));
+  assert.ok(/player 1 starts,/.test(setupText({ ...two, firstPlayer: 1 }, 1)));
+  assert.ok(/order random/.test(setupText({ ...two, variant: 'random' }, 1)));
 });
 
 test('settings: the query string names a geometry preset, the page falls back to the default', () => {
@@ -569,6 +699,26 @@ test('animation: tray, win and loss have their own sounds', () => {
   assert.ok(steps.slice(1).every((s) => s.kind === 'event'));
 });
 
+test('animation: with both sides on screen every chip move is shown, and the end has one sound', () => {
+  const far = moved(2, 'p2c3n1', { type: 'wheel', wheel: 1, slot: 0 }, { type: 'wheel', wheel: 2, slot: 1 });
+  const near = moved(1, 'p1c1n1', { type: 'chute', chute: 'left' }, { type: 'wheel', wheel: 1, slot: 0 });
+  const steps = buildSteps([near, far], { viewSides: [1, 2] });
+  assert.deepEqual(steps.map((s) => s.visible), [true, true]);
+  assert.ok(steps.every((s) => s.duration === DEFAULT_TIMING.moveMs && s.cue === 'tick'));
+  // A chip out of order: the lose tune once, not a second tune for the winner.
+  const wrong = buildSteps(
+    [{ type: 'loss', player: 1, reason: 'wrong_order', chip: 'p1c1n3' }, { type: 'win', player: 2, reason: 'opponent_wrong_order' }],
+    { viewSides: [1, 2] },
+  );
+  assert.deepEqual(wrong.map((s) => s.cue), ['lose', null]);
+  // A finished game: the win tune once.
+  const finished = buildSteps(
+    [{ type: 'win', player: 2, reason: 'finished' }, { type: 'loss', player: 1, reason: 'opponent_finished' }],
+    { viewSides: [1, 2] },
+  );
+  assert.deepEqual(finished.map((s) => s.cue), ['win', null]);
+});
+
 test('animation: applying all events of a game to the view gives the engine state', () => {
   const game = createGame({ geometry: miniGeometry(), mode: 'two_player' });
   const view = viewFromState(game.state);
@@ -701,4 +851,194 @@ test('animation: reset drops waiting steps and shows the new view', () => {
   animator.advance(1000);
   assert.equal(fresh.wheels[0], 90);
   assert.equal(animator.view, fresh);
+});
+
+// ---- two players side by side ----
+
+const PRESET_ASPECTS = { diagram_3: 205.7 / 320.66, best_estimate: 193.64 / 279.19 };
+
+function overlap(a, b) {
+  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+}
+
+test('two boards: at 1280x800 and 1024x640 player 1 is left, player 2 right, each in its own half', () => {
+  // The stage is the window without the top and the bottom bar (about 130 pixels) and a margin.
+  for (const [width, height] of [[1268, 660], [1012, 500], [1900, 940]]) {
+    for (const aspect of Object.values(PRESET_ASPECTS)) {
+      const l = layoutBoards({ width, height, aspect });
+      const [one, two] = l.boards;
+      assert.equal(l.orientation, 'row');
+      assert.deepEqual([one.player, two.player], [1, 2]);
+      assert.ok(one.x >= 0 && one.x + one.width <= width / 2, 'player 1 in the left half');
+      assert.ok(two.x >= width / 2 && two.x + two.width <= width, 'player 2 in the right half');
+      assert.equal(one.y, two.y);
+      assert.ok(one.y >= 0 && one.y + one.height <= height);
+      assert.equal(one.width, two.width);
+      assert.equal(one.height, two.height);
+      // The picture uses the height that is there.
+      assert.ok(l.pictureHeight >= height - BOARD_HEADER - 2 * BOARD_PAD - 2, 'full height at ' + width + 'x' + height);
+      assert.ok(Math.abs(l.pictureWidth / l.pictureHeight - aspect) < 0.01, 'aspect ratio kept');
+      assert.equal(one.width, l.pictureWidth + 2 * BOARD_PAD);
+      assert.equal(one.height, l.pictureHeight + BOARD_HEADER + 2 * BOARD_PAD);
+    }
+  }
+});
+
+test('two boards: the boards never overlap and never leave the stage, whatever the window', () => {
+  const aspect = PRESET_ASPECTS.diagram_3;
+  for (const [width, height] of [[1268, 660], [1012, 500], [700, 760], [588, 760], [400, 700], [348, 520], [2400, 500], [300, 1200]]) {
+    const l = layoutBoards({ width, height, aspect });
+    const [one, two] = l.boards;
+    assert.equal(overlap(one, two), false, width + 'x' + height);
+    for (const b of l.boards) {
+      assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.width <= width && b.y + b.height <= height, 'inside at ' + width + 'x' + height);
+      assert.ok(Number.isInteger(b.x) && Number.isInteger(b.y) && Number.isInteger(b.width) && Number.isInteger(b.height));
+    }
+    assert.ok(l.pictureWidth > 0 && Math.abs(l.pictureWidth / l.pictureHeight - aspect) < 0.02);
+  }
+});
+
+test('two boards: a narrow, tall window stacks them when that gives the larger picture', () => {
+  const aspect = PRESET_ASPECTS.diagram_3;
+  const tall = layoutBoards({ width: 300, height: 1200, aspect });
+  assert.equal(tall.orientation, 'column');
+  assert.ok(tall.boards[0].y + tall.boards[0].height <= tall.boards[1].y, 'player 1 above player 2');
+  assert.equal(tall.boards[0].x, tall.boards[1].x);
+  const row = layoutBoards({ width: 300, height: 1200, aspect, gap: 10 });
+  const side = Math.floor(Math.min(145 - 2 * BOARD_PAD, (1200 - BOARD_HEADER - 2 * BOARD_PAD) * aspect));
+  assert.ok(row.pictureWidth > side, 'stacked is larger than side by side would be');
+  // A usual portrait window keeps them side by side: stacking would be smaller.
+  assert.equal(layoutBoards({ width: 588, height: 760, aspect }).orientation, 'row');
+  assert.equal(layoutBoards({ width: 1268, height: 660, aspect }).orientation, 'row');
+  // The gap is kept between the boards.
+  const l = layoutBoards({ width: 2400, height: 500, aspect });
+  assert.ok(l.boards[1].x - (l.boards[0].x + l.boards[0].width) >= BOARD_GAP);
+});
+
+test('key routing: a move always goes to the player whose turn it is, other keys to nobody', () => {
+  assert.deepEqual(PLAYER_ACTIONS, ['select', 'turn', 'end']);
+  const moves = [{ key: '3' }, { key: 'ArrowLeft' }, { key: 'ArrowRight' }, { key: 'Enter' }];
+  for (const active of [1, 2]) {
+    for (const event of moves) {
+      assert.deepEqual(routeAction(keyToAction(event), active), { scope: 'player', player: active });
+    }
+    for (const key of ['z', 'y', 'r', 'n', 'm', 'f', 'd', 'h', 'Escape']) {
+      assert.deepEqual(routeAction(keyToAction({ key }), active), { scope: 'table', player: null }, key);
+    }
+  }
+  assert.deepEqual(routeAction(null, 1), { scope: 'table', player: null });
+});
+
+test('key routing: played through the engine, every action is recorded for the player to move and Enter passes the move', () => {
+  const game = createGame({ geometry: miniGeometry(), firstPlayer: 2 });
+  const keys = ['1', 'ArrowLeft', 'ArrowLeft', 'Enter', '2', 'ArrowRight', 'Enter', '1', 'ArrowLeft', 'Enter'];
+  const movers = [];
+  for (const key of keys) {
+    const action = keyToAction({ key });
+    const route = routeAction(action, game.currentPlayer);
+    assert.equal(route.player, game.currentPlayer);
+    movers.push(route.player);
+    assert.equal(game.apply(action).ok, true, key);
+    // Enter, and only Enter, hands the move to the other player.
+    if (key === 'Enter') assert.notEqual(game.currentPlayer, route.player);
+    else assert.equal(game.currentPlayer, route.player);
+  }
+  assert.deepEqual(movers, [2, 2, 2, 2, 1, 1, 1, 2, 2, 2]);
+  assert.deepEqual(game.exportLog().actions.map((a) => a.player), movers);
+});
+
+test('events to boards: a wheel turns on both boards, a chip moves on its owner\'s board only', () => {
+  assert.deepEqual(eventBoards({ type: 'wheel_rotated', wheel: 2, delta: 1, angle: 1 }), [1, 2]);
+  assert.deepEqual(eventBoards({ type: 'chip_moved', side: 2, owner: 2 }), [2]);
+  assert.deepEqual(eventBoards({ type: 'chip_moved', side: 1, owner: 1 }), [1]);
+  assert.deepEqual(eventBoards({ type: 'chip_in_tray', side: 2, owner: 2 }), [2]);
+  for (const type of ['wheel_selected', 'turn_ended', 'turn_started', 'penalty', 'turn_skipped', 'win', 'loss']) {
+    assert.deepEqual(eventBoards({ type, player: 1 }), [1, 2], type);
+  }
+});
+
+test('events to boards: in a real game player 1\'s turn moves a chip of player 2, shown on board 2', () => {
+  // Wheel 1 of the mini geometry feeds both sides: player 1 turns it and a chip of each side falls.
+  const game = createGame({ geometry: miniGeometry() });
+  const events = [];
+  game.on((e) => events.push(e));
+  playTurn(game, 1, [['left', 12]]);
+  const movedChips = events.filter((e) => e.type === 'chip_moved');
+  const onBoard2 = movedChips.filter((e) => eventBoards(e).includes(2));
+  assert.ok(onBoard2.length > 0, 'the turn of player 1 moved a chip on the other side');
+  for (const e of movedChips) {
+    assert.deepEqual(eventBoards(e), [game.chips[e.chip].owner]);
+  }
+  // The engine keeps each player's chips on their own side: so does the picture.
+  const view = viewFromState(game.state);
+  for (const side of [1, 2]) {
+    const ids = [...view.sides[side - 1].chutes.left, ...view.sides[side - 1].chutes.right, ...view.sides[side - 1].slots.flat().filter(Boolean), ...view.sides[side - 1].tray];
+    assert.equal(ids.length, 10);
+    assert.ok(ids.every((id) => game.chips[id].owner === side));
+    const layout = makeLayout(game.board, side - 1);
+    assert.deepEqual(Object.keys(chipPositions(layout, game.board, view)).sort(), ids.slice().sort());
+  }
+  // Shown with both sides on screen, the picture ends equal to the engine state.
+  const fresh = createGame({ geometry: miniGeometry() });
+  const shown = viewFromState(fresh.state);
+  const animator = new Animator(shown);
+  animator.enqueue(buildSteps(events, { viewSides: [1, 2], keyStep: true }));
+  // While the wheel turns, both boards read the same angle: one mirrored.
+  animator.advance(20);
+  near(viewRotation(0, shown.wheels[0]) + viewRotation(1, shown.wheels[0]), 360, 'mirrored rotation');
+  animator.finish();
+  assert.deepEqual(shown.wheels, game.state.wheels);
+  assert.deepEqual(shown.sides, viewFromState(game.state).sides);
+});
+
+test('two players: the banner names the player to move, and the winner at the end', () => {
+  assert.equal(turnBanner({ current: 1, result: null }), 'Player 1 to move');
+  assert.equal(turnBanner({ current: 2, result: null }), 'Player 2 to move');
+  assert.equal(turnBanner({ current: 1, result: { winner: 2, loser: 1, reason: 'wrong_order' } }), 'Game over: player 2 wins');
+});
+
+test('two players: a chip out of order ends the game, the text says who won and which chip was due', () => {
+  const game = createGame({ geometry: miniGeometry() });
+  // Check set-up: chip 1 of player 1's first colour is in the tray, chip 3 sits in the bottom wheel.
+  trayChip(game, 'p1c1n1');
+  putChip(game, 'p1c1n3', 2, 0);
+  const tray = [...game.state.sides[0].tray, 'p1c1n3'];
+  const detail = wrongOrderDetail(game.chips, tray, 'p1c1n3');
+  assert.deepEqual(detail, { owner: 1, colour: 1, number: 3, expected: 2 });
+  // Chips of the other colour in the tray do not count.
+  assert.equal(wrongOrderDetail(game.chips, ['p1c2n1', 'p1c2n2', 'p1c1n4'], 'p1c1n4').expected, 1);
+  const text = resultText({ winner: 2, loser: 1, reason: 'wrong_order' }, { detail, colourName: 'blue' });
+  assert.equal(text.winner, 2);
+  assert.equal(text.title, 'Player 2 wins');
+  assert.equal(text.reason, "player 1's blue chip 3 reached the tray before blue chip 2");
+  const plain = resultText({ winner: 1, loser: 2, reason: 'wrong_order' }, { detail: { owner: 2, colour: 3, number: 5, expected: 1 } });
+  assert.equal(plain.reason, "player 2's chip 5 reached the tray before chip 1");
+});
+
+test('two players: a finished game says who has all chips in the tray', () => {
+  const text = resultText({ winner: 1, loser: 2, reason: 'finished' }, { chipCount: 10 });
+  assert.equal(text.title, 'Player 1 wins');
+  assert.equal(text.reason, 'all 10 chips of player 1 are in the tray, in order');
+  assert.equal(resultText({ winner: 2, loser: 1, reason: 'finished' }, { ordered: false }).reason, 'all 10 chips of player 2 are in the tray');
+});
+
+test('two players: the classic penalty is said in words, with the engine\'s own events', () => {
+  const game = createGame({ geometry: columnGeometry(), classicPenalty: true });
+  const events = [];
+  game.on((e) => events.push(e));
+  playTurn(game, 2, [['right', 1], ['left', 1]]);
+  // Player 2 turns the wheel player 1 has just turned: allowed, with a penalty.
+  const select = game.selectWheel(2);
+  assert.equal(select.ok && select.events[0].penalty, true);
+  game.turn('right');
+  game.turn('left');
+  game.endTurn();
+  const penalty = events.find((e) => e.type === 'penalty');
+  assert.deepEqual(penalty, { type: 'penalty', player: 2, wheel: 2 });
+  assert.equal(penaltyText(penalty, null), 'Player 2 turned wheel 2, which player 1 had just turned. Classic penalty: player 2 misses the next turn.');
+  playTurn(game, 1, [['right', 1], ['left', 1]]);
+  const skipped = events.find((e) => e.type === 'turn_skipped');
+  assert.deepEqual(skipped, { type: 'turn_skipped', player: 2 });
+  assert.equal(game.currentPlayer, 1);
+  assert.equal(penaltyText(skipped, game.currentPlayer), 'Player 2 misses this turn (classic penalty). Player 1 moves again.');
 });

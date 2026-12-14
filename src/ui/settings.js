@@ -2,6 +2,20 @@
 // for the panel. Pure, no DOM access.
 
 import { STARTING_ORDERS, DEFAULT_STARTING_ORDER, VARIANTS } from '../engine/setup.js';
+import { makeRng } from '../engine/rng.js';
+
+// The modes of the plan, in the order of the start screen. Only the built
+// ones can be chosen.
+export const MODE_LIST = [
+  { id: 'solo', label: 'Solo practice', built: true },
+  { id: 'side_by_side', label: 'Two players, side by side (both sides visible)', built: true },
+  { id: 'hot_seat', label: 'Two players, one side hidden (hot seat)', built: false },
+  { id: 'computer', label: 'One player against the computer', built: false },
+];
+
+// Who starts a two-player game.
+export const FIRST_PLAYERS = [1, 2, 'random'];
+export const FIRST_PLAYER_LABELS = { 1: 'Player 1', 2: 'Player 2', random: 'Random' };
 
 export const ORDER_LABELS = {
   '1-2-3-4-5': '1-2-3-4-5 in each chute',
@@ -27,7 +41,12 @@ const ORDER_ALIASES = {
 
 export function defaultSettings() {
   return {
+    // 'solo' or 'side_by_side' (see MODE_LIST).
     mode: 'solo',
+    // Two players only: who starts (1, 2 or 'random') and the optional rules.
+    firstPlayer: 1,
+    threeInARowLimit: false,
+    classicPenalty: false,
     startingOrder: DEFAULT_STARTING_ORDER,
     variant: 'standard',
     chuteA: 'left',
@@ -54,13 +73,17 @@ function flag(value) {
 //   order    1, 2, 3, 12345, 54321, mixed or a full starting order name
 //   variant  standard, beginner or random
 //   chuteA   left or right (third starting order only)
-//   seed     whole number (random variant)
+//   seed     whole number (random variant, random starting player)
+//   mode     solo or side_by_side (modes that are not built are ignored)
+//   first    two players: 1, 2 or random (who starts)
+//   three    two players, 1: three-in-a-row limit on
+//   penalty  two players, 1: classic penalty on
 //   geometry name of an embedded geometry preset, for example diagram_3 or best_estimate
 //   start    1: skip the start screen
 //   fast, debug   1: switch on
 //   sound    on: start with sound (off is the default; 1 and true also mean on)
 //   speed    animation speed factor from 0.01 to 10 (1 is normal), for looking at the animation
-//   dev      two_player: developer aid, both players in turn on one screen, nothing hidden
+//   dev      two_player: the old name of mode=side_by_side, kept as an alias
 export function parseQuery(search) {
   const settings = defaultSettings();
   const params = new URLSearchParams(search || '');
@@ -73,7 +96,12 @@ export function parseQuery(search) {
   if (params.get('chuteA') === 'right') settings.chuteA = 'right';
   if (params.has('seed') && /^\d+$/.test(params.get('seed'))) settings.seed = Number(params.get('seed'));
   if (params.has('geometry') && /^[\w-]+$/.test(params.get('geometry'))) settings.geometry = params.get('geometry');
-  if (params.get('dev') === 'two_player') settings.mode = 'two_player';
+  if (params.get('dev') === 'two_player') settings.mode = 'side_by_side';
+  if (params.has('mode') && MODE_LIST.some((m) => m.built && m.id === params.get('mode'))) settings.mode = params.get('mode');
+  if (params.get('first') === '1' || params.get('first') === '2') settings.firstPlayer = Number(params.get('first'));
+  if (params.get('first') === 'random') settings.firstPlayer = 'random';
+  if (params.has('three')) settings.threeInARowLimit = flag(params.get('three'));
+  if (params.has('penalty')) settings.classicPenalty = flag(params.get('penalty'));
   if (params.has('start')) settings.autoStart = flag(params.get('start'));
   if (params.has('fast')) settings.fast = flag(params.get('fast'));
   if (params.has('debug')) settings.debug = flag(params.get('debug'));
@@ -112,18 +140,49 @@ export function geometryNote(name, preset) {
   };
 }
 
-// Options for the engine's createGame.
+// True when starting a game with these settings draws something at random
+// that is not the loading order: the page then picks a seed when none is set.
+export function needsStartSeed(settings) {
+  return settings.mode === 'side_by_side' && settings.firstPlayer === 'random';
+}
+
+// The player who starts: 1, 2, or drawn from the seed for 'random'. The same
+// seed always gives the same player. The engine gets the drawn number, so the
+// exported log holds who really started.
+export function resolveFirstPlayer(firstPlayer, seed) {
+  if (firstPlayer === 2) return 2;
+  if (firstPlayer !== 'random') return 1;
+  return makeRng(seed === null || seed === undefined ? 0 : seed)() < 0.5 ? 1 : 2;
+}
+
+// Options for the engine's createGame. The engine knows two modes: 'solo',
+// and 'two_player' for every mode with two players.
 export function gameOptions(settings, geometry) {
+  const two = settings.mode !== 'solo';
   const options = {
     geometry: geometry.preset,
     geometryName: geometry.name,
-    mode: settings.mode,
+    mode: two ? 'two_player' : 'solo',
     variant: settings.variant,
     startingOrder: settings.startingOrder,
     chuteA: settings.chuteA,
   };
   if (settings.seed !== null) options.seed = settings.seed;
+  if (two) {
+    options.firstPlayer = resolveFirstPlayer(settings.firstPlayer, settings.seed);
+    options.threeInARowLimit = Boolean(settings.threeInARowLimit);
+    options.classicPenalty = Boolean(settings.classicPenalty);
+  }
   return options;
+}
+
+// The settings of a game in one line, for the page.
+export function setupText(settings, firstPlayer) {
+  const order = settings.variant === 'random' ? 'random' : settings.startingOrder;
+  if (settings.mode === 'solo') return 'Solo practice, ' + settings.variant + ' rules, order ' + order;
+  const start = 'player ' + firstPlayer + ' starts' + (settings.firstPlayer === 'random' ? ' (drawn at random, seed ' + settings.seed + ')' : '');
+  return 'Two players side by side, ' + settings.variant + ' rules, order ' + order + ', ' + start
+    + ', three-in-a-row limit ' + (settings.threeInARowLimit ? 'on' : 'off') + ', classic penalty ' + (settings.classicPenalty ? 'on' : 'off');
 }
 
 // Minutes and seconds, for the timer.
