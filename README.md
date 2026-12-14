@@ -27,8 +27,10 @@ You play solo practice: your side of the frame with two chutes of five chips eac
 | 1 to 5 | Select a wheel |
 | Left, Right | Turn the selected wheel by one step (10 degrees for wheels 1 to 4, 9 degrees for wheel 5, from the geometry file). Right is clockwise as you see the wheel. Keys repeat when held. |
 | Enter | End the turn. Needed before another wheel can be chosen. |
-| Z, Ctrl+Z, Cmd+Z | Undo one step, as far back as the start of the game |
-| Shift+Z, Ctrl+Y, Cmd+Shift+Z | Redo |
+| Z, Ctrl+Z, Cmd+Z | Undo the last wheel move: the selection of the wheel, all its turn steps and the end of the turn if it follows. A wheel that was only selected and not turned yet is unselected by one undo. Works move by move back to the start of the game. |
+| Shift+Z | Undo one single action: one turn step, one selection or one end of turn |
+| Y, Ctrl+Y, Ctrl+Shift+Z, Cmd+Shift+Z | Redo one wheel move |
+| Shift+Y | Redo one single action |
 | R | Restart with the same settings (asks for a second R while a game is running) |
 | N, Esc | Start screen (Esc there returns to the running game) |
 | M | Sound on or off. Sound is on by default and starts with the first key press. |
@@ -162,7 +164,8 @@ const game = createGame({ geometry: preset, geometryName: name });
 game.selectWheel(1);         // wheels 1 to 5
 game.turn('left');           // one key step, as often as wished, 'left' or 'right'
 game.endTurn();
-game.undo(); game.redo();    // through the whole game, back to the start
+game.undo(); game.redo();    // one single action, through the whole game, back to the start
+game.undoMove(); game.redoMove(); // one wheel move: selection, all its turn steps, end of the turn
 const copy = replay(game.exportJSON());
 ```
 
@@ -174,7 +177,7 @@ const copy = replay(game.exportJSON());
 | `state.js` | Plain state: one angle per wheel, and per side the two chutes, the slots and the tray |
 | `physics.js` | `rotateWheel` (1 degree sub-steps) and `settle` (gravity to a fixed point, lowest wheel first) |
 | `rules.js` | Legal wheels, wheel 5 exception, three-in-a-row limit, classic penalty, tray order, win and loss |
-| `game.js` | `Game` and `createGame` (turn flow, events, undo, redo, `exportLog`, `exportJSON`), `replay` |
+| `game.js` | `Game` and `createGame` (turn flow, events, `undo`, `redo`, `undoMove`, `redoMove`, `exportLog`, `exportJSON`), `replay` |
 
 `createGame` options: `geometry` (one preset, required), `geometryName`, `mode` (`two_player` or `solo`), `variant` (`standard`, `beginner`, `random`), `startingOrder`, `chuteA` (`left` or `right`), `seed` or `rng` (random variant), `randomPerPlayer`, `firstPlayer`, `threeInARowLimit` and `classicPenalty` (both off by default).
 
@@ -187,6 +190,7 @@ Conventions: players, sides, wheels and colours count from 1 (colours 1 and 2 be
 - Two chips of different players falling in the same 1 degree sub-step: the chip of the player who is turning is resolved first.
 - A turn must contain at least one key step. Ending a turn without turning is only accepted when no wheel may be turned at all.
 - Once a wheel has been turned in a turn, no other wheel can be chosen in that turn.
+- Undo by wheel move (`undoMove`, the Z key): when the history ends with a turn step or the end of a turn, the whole turn is undone, back to the end of the turn before it. This includes selections that were dropped for another wheel, and a second selection of the same wheel in the middle of the move. When the history ends with selections only, just those are undone. `redoMove` restores the same units. The log stays a list of single actions, so export and replay are not affected.
 - Starting order `5-5-3-3-1/4-4-2-2-1`: chute A starts with the first colour and chute B with the second, so that every colour has 1 to 5 exactly once.
 - Random variant: both players get the same random order unless `randomPerPlayer` is set.
 - The first colour of each player sits in the left chute (plan section 7, point 4 is still open).

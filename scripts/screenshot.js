@@ -136,18 +136,45 @@ async function main() {
   await press(['ArrowLeft', 'Enter', '5', 'ArrowRight']);
   s = await info();
   check(s.wheels[4] === steps[4] && s.turn === 2, 'Enter ends the turn, wheel 5 turns by ' + steps[4] + ' degrees');
-  await press(['z', 'z', 'z', 'z', 'z', 'z', 'z']);
+  // Undo works by wheel move. The history is: select 3, right, left, end, select 5, right.
+  await press(['z']);
   s = await info();
-  check(s.history === 0 && s.turn === 1 && s.wheels.every((a) => a === 0), 'Z undoes back to the start of the game');
+  check(s.history === 4 && s.turn === 2 && s.selected === null && s.wheels[4] === 0, 'Z undoes the move on wheel 5: selection and step');
+  check(/Undone: wheel 5, 1 step\./.test(s.message), 'the message says what was undone');
+  await press(['4', '5', 'z']);
+  s = await info();
+  check(s.history === 4 && s.selected === null, 'Z drops wheels that were selected and not turned');
+  await press(['z']);
+  s = await info();
+  check(s.history === 0 && s.turn === 1 && s.wheels.every((a) => a === 0), 'a second Z undoes the whole first turn, back to the start of the game');
   await press(['z']);
   s = await info();
   check(/Nothing to undo/.test(s.message), 'undo at the start gives a message');
-  await press(['Shift+Z', 'Shift+Z', 'Shift+Z']);
+  await press(['y']);
   s = await info();
-  check(s.history === 3 && s.wheels[2] === 0 && s.selected === 3, 'Shift+Z redoes');
+  check(s.history === 4 && s.turn === 2 && s.wheels[2] === 0 && s.viewMatches, 'Y redoes the first turn: selection, two steps and the end');
+  await press(['y']);
+  s = await info();
+  check(s.history === 6 && s.selected === 5 && s.wheels[4] === 0, 'Y again redoes the selection of wheels 4 and 5');
+  await press(['y']);
+  s = await info();
+  check(/Nothing to redo/.test(s.message), 'redo at the end gives a message');
+  // Shift+Z and Shift+Y step by one single action.
+  await press(['ArrowRight', 'ArrowRight', 'Shift+Z']);
+  s = await info();
+  check(s.history === 7 && s.selected === 5 && s.wheels[4] === steps[4] && s.viewMatches, 'Shift+Z undoes one key step only');
+  await press(['Shift+Y']);
+  s = await info();
+  check(s.history === 8 && s.wheels[4] === 2 * steps[4] && s.viewMatches, 'Shift+Y redoes one key step');
+  await press(['Control+z']);
+  s = await info();
+  check(s.history === 4 && s.selected === null, 'Ctrl+Z undoes the wheel move like Z');
+  await press(['Control+Shift+Z']);
+  s = await info();
+  check(s.history === 8 && s.wheels[4] === 2 * steps[4], 'Ctrl+Shift+Z redoes the wheel move like Y');
   await press(['r']);
   s = await info();
-  check(s.history === 3 && /again/.test(s.message), 'R asks once before dropping a running game');
+  check(s.history === 8 && /again/.test(s.message), 'R asks once before dropping a running game');
   await press(['r']);
   s = await info();
   check(s.history === 0 && s.turn === 1, 'a second R restarts');
@@ -203,7 +230,7 @@ async function main() {
   check(audio.played.click > 0 && audio.played.tick > 0 && audio.played.tray > 0 && audio.played.win === 1, 'click, tick, tray and win sounds were started (' + JSON.stringify(audio.played) + ')');
   await press(['z']);
   s = await info();
-  check(s.result === null && s.tray === 9, 'undo steps back out of a finished game');
+  check(s.result === null && s.tray < 10 && s.selected === null && s.viewMatches, 'undo steps back out of a finished game: the whole last move');
   check(await page.evaluate(() => document.querySelector('#board .banner').getAttribute('visibility') === 'hidden'), 'the banner is gone after undo');
 
   // 6. Loss: reverse order, the first chip to arrive is a 5.
@@ -216,7 +243,8 @@ async function main() {
   await shot('10-loss');
   audio = await page.evaluate(() => window.Downfall.soundStats);
   check(audio.lastError === null && audio.played.lose === 1 && !audio.played.win, 'the lose sound was started, once');
-  await press(['z', 'm']);
+  // One action back (Shift+Z): the wheel stays selected.
+  await press(['Shift+Z', 'm']);
   const clicks = audio.played.click;
   await press(['ArrowLeft']);
   audio = await page.evaluate(() => window.Downfall.soundStats);

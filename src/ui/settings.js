@@ -1,4 +1,5 @@
-// Game settings for the start screen and the query string. Pure, no DOM access.
+// Game settings for the start screen and the query string, and small texts
+// for the panel. Pure, no DOM access.
 
 import { STARTING_ORDERS, DEFAULT_STARTING_ORDER, VARIANTS } from '../engine/setup.js';
 
@@ -129,4 +130,20 @@ export function formatTime(ms) {
   const minutes = Math.floor(total / 60);
   const seconds = total % 60;
   return minutes + ':' + String(seconds).padStart(2, '0');
+}
+
+// One undone or redone wheel move (or single action) in words.
+// actions: its single actions, in any order.
+export function moveText(actions) {
+  const selects = actions.filter((a) => a.type === 'select');
+  const steps = actions.filter((a) => a.type === 'turn').length;
+  const ended = actions.some((a) => a.type === 'end');
+  if (steps === 0) {
+    if (selects.length === 0) return ended ? 'the end of the turn' : 'nothing';
+    const wheels = [...new Set(selects.map((a) => a.wheel))].sort();
+    return 'the selection of wheel ' + wheels.join(' and ');
+  }
+  // All steps of a move are on one wheel: the one that was selected last.
+  const wheel = selects.length > 0 ? selects[selects.length - 1].wheel : null;
+  return (wheel === null ? '' : 'wheel ' + wheel + ', ') + steps + (steps === 1 ? ' step' : ' steps') + (ended ? ' and the end of the turn' : '');
 }

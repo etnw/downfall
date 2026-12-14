@@ -4,7 +4,7 @@
 import { createGame } from '../engine/game.js';
 import { CHIPS_PER_PLAYER, STARTING_ORDERS, VARIANTS } from '../engine/setup.js';
 import { keyToAction, KEY_HINTS } from './keymap.js';
-import { ORDER_LABELS, VARIANT_LABELS, parseQuery, pickGeometry, geometryNote, gameOptions, formatTime } from './settings.js';
+import { ORDER_LABELS, VARIANT_LABELS, parseQuery, pickGeometry, geometryNote, gameOptions, formatTime, moveText } from './settings.js';
 import { DEFAULT_TIMING, viewFromState, buildSteps, Animator } from './animation.js';
 import { createRenderer, drawChip, CHIP_STYLES } from './render.js';
 import { createSound } from './sound.js';
@@ -339,18 +339,35 @@ export function createApp({ document, window, geometries }) {
         say((isSolo() ? 'Turn ' : 'Player ' + game.currentPlayer + ', turn ') + game.state.turnNumber + '. Select a wheel with keys 1 to 5.');
         return show(r.events, false);
       }
-      case 'undo': {
-        const r = game.undo();
+      case 'undo':
+      case 'undo_step': {
+        // Z: one wheel move (the selection, all its steps and the end of the
+        // turn). Shift+Z: one single action.
+        const r = action.type === 'undo' ? game.undoMove() : game.undo();
         if (!r.ok) return say(refusalText(r.reason, game, action));
         animator.finish();
         snapToGame();
-        return say('Undone. ' + game.history.length + ' steps back to the start, Shift+Z redoes.');
+        const left = game.history.length === 0 ? 'This is the start of the game.' : 'Z undoes a wheel move, Shift+Z one action.';
+        return say('Undone: ' + moveText(r.events.map((e) => e.action)) + '. ' + left + ' Y redoes.');
       }
-      case 'redo': {
-        const r = game.redo();
-        if (!r.ok) return say(refusalText(r.reason, game, action));
-        say('Redone.');
-        return show(r.events, r.events.some((e) => e.type === 'wheel_rotated'));
+      case 'redo':
+      case 'redo_step': {
+        // Y: one wheel move. Shift+Y: one single action.
+        let steps;
+        if (action.type === 'redo') {
+          const r = game.redoMove();
+          if (!r.ok) return say(refusalText(r.reason, game, action));
+          steps = r.steps;
+        } else {
+          const next = game.redoStack[game.redoStack.length - 1];
+          const r = game.redo();
+          if (!r.ok) return say(refusalText(r.reason, game, action));
+          steps = [{ action: next, events: r.events }];
+        }
+        say('Redone: ' + moveText(steps.map((step) => step.action)) + '.');
+        // Shown action by action, so that every key step has its click.
+        for (const step of steps) show(step.events, step.action.type === 'turn');
+        return undefined;
       }
       case 'restart': {
         if (game.history.length > 0 && !game.isOver && !ui.confirmRestart) {
@@ -386,7 +403,7 @@ export function createApp({ document, window, geometries }) {
     if (!action) return undefined;
     event.preventDefault();
     // Held keys repeat only where that is useful.
-    if (event.repeat && !['turn', 'undo', 'redo'].includes(action.type)) return undefined;
+    if (event.repeat && !['turn', 'undo', 'redo', 'undo_step', 'redo_step'].includes(action.type)) return undefined;
     return act(action);
   }
 

@@ -2,6 +2,7 @@
 //
 // Turn flow: selectWheel(1 to 5), turn('left' or 'right') as often as wished,
 // endTurn(). Every accepted action is written to the history.
+// undo and redo step by one action, undoMove and redoMove by one wheel move.
 // Players, sides, wheels and colours count from 1 in all values.
 
 import { resolvePreset, validatePreset, slotAngle } from './geometry.js';
@@ -206,7 +207,9 @@ export class Game {
     return this.redoStack.length > 0;
   }
 
-  // Step back one action. Works all the way to the start of the game.
+  // Step back one single action (a selection, one turn step or the end of a
+  // turn). Works all the way to the start of the game. The page uses
+  // undoMove, which steps back a whole wheel move.
   undo() {
     if (this.history.length === 0) return fail('nothing_to_undo');
     const entry = this.history.pop();
@@ -217,12 +220,80 @@ export class Game {
     return { ok: true, reason: null, events: [event] };
   }
 
-  // Step forward again after an undo.
+  // Step forward one single action after an undo.
   redo() {
     if (this.redoStack.length === 0) return fail('nothing_to_redo');
     const action = this.redoStack.pop();
     const { player, ...plain } = action;
     return this._record(plain);
+  }
+
+  // How many actions at the end of the history form one wheel move: the
+  // selection of a wheel, all its turn steps and the end of the turn if it
+  // follows. Selections that were dropped for another wheel belong to it.
+  // Trailing selections with no turn step after them are a unit of their own.
+  undoMoveLength() {
+    const history = this.history;
+    let i = history.length;
+    const type = (k) => (k >= 0 && k < history.length ? history[k].action.type : null);
+    if (type(i - 1) === 'select') {
+      while (type(i - 1) === 'select') i -= 1;
+      return history.length - i;
+    }
+    // The history ends with a turn step or the end of a turn: the unit is
+    // the whole turn, back to the end of the turn before it.
+    if (type(i - 1) === 'end') i -= 1;
+    while (i > 0 && type(i - 1) !== 'end') i -= 1;
+    return history.length - i;
+  }
+
+  // The same for redo: how many undone actions form the next wheel move.
+  redoMoveLength() {
+    // Next action to redo first.
+    const next = this.redoStack.map((action) => action.type).reverse();
+    if (next.length === 0) return 0;
+    if (next[0] === 'end') return 1;
+    let n = 0;
+    while (next[n] === 'select') n += 1;
+    if (next[n] !== 'turn') return n; // selections only
+    for (;;) {
+      while (next[n] === 'turn') n += 1;
+      // The wheel may be selected again in the middle of its move.
+      let m = n;
+      while (next[m] === 'select') m += 1;
+      if (next[m] === 'end') return m + 1;
+      if (next[m] !== 'turn') return n;
+      n = m;
+    }
+  }
+
+  // Step back one wheel move (see undoMoveLength). Works all the way to the
+  // start of the game. Returns { ok, reason, events, count }: count is the
+  // number of single actions that were undone.
+  undoMove() {
+    const count = this.undoMoveLength();
+    if (count === 0) return { ...fail('nothing_to_undo'), count: 0 };
+    const events = [];
+    for (let k = 0; k < count; k++) events.push(...this.undo().events);
+    return { ok: true, reason: null, events, count };
+  }
+
+  // Step forward one wheel move after undoMove. Returns { ok, reason, events,
+  // count, steps }: steps holds { action, events } per single action, in order.
+  redoMove() {
+    const count = this.redoMoveLength();
+    if (count === 0) return { ...fail('nothing_to_redo'), count: 0, steps: [] };
+    const events = [];
+    const steps = [];
+    for (let k = 0; k < count; k++) {
+      const action = this.redoStack[this.redoStack.length - 1];
+      const result = this.redo();
+      // Cannot happen: the same actions from the same state are accepted again.
+      if (!result.ok) return { ok: false, reason: result.reason, events, count: k, steps };
+      events.push(...result.events);
+      steps.push({ action: { ...action }, events: result.events });
+    }
+    return { ok: true, reason: null, events, count, steps };
   }
 
   // ---- history export ----

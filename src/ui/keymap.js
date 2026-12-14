@@ -5,8 +5,10 @@ export const KEY_HINTS = [
   { keys: '1 to 5', text: 'select a wheel' },
   { keys: 'Left / Right', text: 'turn it one step (Right: clockwise)' },
   { keys: 'Enter', text: 'end the turn' },
-  { keys: 'Z', text: 'undo, back to the start (or Ctrl+Z, Cmd+Z)' },
-  { keys: 'Shift+Z', text: 'redo (or Ctrl+Y)' },
+  { keys: 'Z', text: 'undo the last wheel move: selection, all its steps, end of turn (or Ctrl+Z, Cmd+Z)' },
+  { keys: 'Shift+Z', text: 'undo one action: one step, one selection or one end of turn' },
+  { keys: 'Y', text: 'redo a wheel move (or Ctrl+Y, Ctrl+Shift+Z, Cmd+Shift+Z)' },
+  { keys: 'Shift+Y', text: 'redo one action' },
   { keys: 'R', text: 'restart with the same settings' },
   { keys: 'N or Esc', text: 'start screen' },
   { keys: 'M', text: 'sound', flag: 'sound' },
@@ -17,7 +19,8 @@ export const KEY_HINTS = [
 // Translate a key press into an action, or null when the key means nothing.
 // event: { key, shiftKey, ctrlKey, metaKey, altKey } as in a DOM keydown event.
 // Actions: { type: 'select', wheel }, { type: 'turn', direction }, { type: 'end' },
-// { type: 'undo' }, { type: 'redo' }, { type: 'restart' }, { type: 'menu' },
+// { type: 'undo' } and { type: 'redo' } (one wheel move), { type: 'undo_step' }
+// and { type: 'redo_step' } (one single action), { type: 'restart' }, { type: 'menu' },
 // { type: 'mute' }, { type: 'fast' }, { type: 'debug' }.
 export function keyToAction(event, wheelCount = 5) {
   if (!event || typeof event.key !== 'string' || event.altKey) return null;
@@ -26,7 +29,8 @@ export function keyToAction(event, wheelCount = 5) {
   const command = Boolean(event.ctrlKey || event.metaKey);
 
   if (command) {
-    // Only the usual undo and redo shortcuts. Everything else stays with the browser.
+    // Only the usual undo and redo shortcuts, by wheel move. Everything else
+    // stays with the browser.
     if (lower === 'z') return { type: event.shiftKey ? 'redo' : 'undo' };
     if (lower === 'y') return { type: 'redo' };
     return null;
@@ -39,7 +43,9 @@ export function keyToAction(event, wheelCount = 5) {
   if (key === 'ArrowRight') return { type: 'turn', direction: 'right' };
   if (key === 'Enter') return { type: 'end' };
   if (key === 'Escape') return { type: 'menu' };
-  if (lower === 'z') return { type: event.shiftKey ? 'redo' : 'undo' };
+  // Z and Y work by wheel move, with Shift by single action.
+  if (lower === 'z') return { type: event.shiftKey ? 'undo_step' : 'undo' };
+  if (lower === 'y') return { type: event.shiftKey ? 'redo_step' : 'redo' };
   if (lower === 'r') return { type: 'restart' };
   if (lower === 'n') return { type: 'menu' };
   if (lower === 'm') return { type: 'mute' };

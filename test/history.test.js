@@ -273,3 +273,228 @@ test('chips are conserved: every chip is in exactly one place at any time', () =
     assert.ok(all.every((id) => game.chips[id].owner === i + 1)); // chips stay on their own side
   });
 });
+
+// ---- undo and redo by wheel move (the unit the page uses) ----
+
+// A game with two players, so that who is to move and the lock can be checked.
+function moveGame() {
+  return createGame({ geometry: columnGeometry() });
+}
+
+test('undoMove takes back a wheel selection with all its turn steps', () => {
+  const game = moveGame();
+  const start = game.getState();
+  game.selectWheel(3);
+  press(game, 'right', 4);
+  press(game, 'left', 1);
+  assert.equal(game.history.length, 6);
+  const r = game.undoMove();
+  assert.equal(r.ok, true);
+  assert.equal(r.count, 6);
+  assert.equal(r.events.length, 6);
+  assert.ok(r.events.every((e) => e.type === 'undo'));
+  assert.deepEqual(game.getState(), start);
+  assert.equal(game.history.length, 0);
+  assert.equal(game.state.selected, null);
+  assert.equal(game.undoMove().reason, 'nothing_to_undo');
+});
+
+test('undoMove takes the end of the turn with the move, and the single-step undo still works', () => {
+  const game = moveGame();
+  const start = game.getState();
+  playTurn(game, 3, [['right', 3]]);
+  assert.equal(game.currentPlayer, 2);
+  const afterTurn = game.getState();
+  assert.equal(game.undoMove().count, 5); // select, three steps, end
+  assert.deepEqual(game.getState(), start);
+  assert.equal(game.redoMove().count, 5);
+  assert.deepEqual(game.getState(), afterTurn);
+  // The old API steps one action: only the end of the turn goes.
+  assert.equal(game.undo().ok, true);
+  assert.equal(game.currentPlayer, 1);
+  assert.equal(game.state.steps, 3);
+  assert.equal(game.redo().ok, true);
+  assert.deepEqual(game.getState(), afterTurn);
+});
+
+test('undoMove: selections without a turn step are dropped on their own', () => {
+  const game = moveGame();
+  playTurn(game, 3, [['right', 2]]);
+  const afterTurn = game.getState();
+  // Player 2 picks wheels and has not pressed an arrow yet.
+  game.selectWheel(1);
+  game.selectWheel(4);
+  assert.equal(game.undoMove().count, 2);
+  assert.deepEqual(game.getState(), afterTurn);
+  assert.equal(game.state.selected, null);
+  // The next undo takes the whole move of player 1.
+  assert.equal(game.undoMove().count, 4);
+  assert.equal(game.history.length, 0);
+  // Redo brings back the same units, in the same order.
+  assert.equal(game.redoMove().count, 4);
+  assert.deepEqual(game.getState(), afterTurn);
+  assert.equal(game.redoMove().count, 2);
+  assert.equal(game.state.selected, 4);
+  assert.equal(game.redoMove().reason, 'nothing_to_redo');
+});
+
+test('undoMove: selections dropped for another wheel belong to the move that follows', () => {
+  const game = moveGame();
+  game.selectWheel(1);
+  game.selectWheel(2);
+  game.selectWheel(4);
+  press(game, 'left', 2);
+  // The same wheel may be selected again in the middle of its move.
+  game.selectWheel(4);
+  press(game, 'right', 1);
+  game.endTurn();
+  const afterTurn = game.getState();
+  assert.equal(game.undoMove().count, 8);
+  assert.equal(game.history.length, 0);
+  assert.equal(game.redoMove().count, 8);
+  assert.deepEqual(game.getState(), afterTurn);
+});
+
+test('undoMove across a turn boundary restores who is to move and the locked wheel', () => {
+  const game = moveGame();
+  const locked = () => game.wheelStatuses().filter((s) => !s.legal).map((s) => s.wheel);
+  const states = [game.getState()];
+  const locks = [locked()];
+  for (const [wheel, direction, n] of [[3, 'right', 2], [4, 'left', 3], [2, 'right', 1]]) {
+    playTurn(game, wheel, [[direction, n]]);
+    states.push(game.getState());
+    locks.push(locked());
+  }
+  assert.deepEqual(locks, [[], [3], [4], [2]]);
+  assert.equal(game.currentPlayer, 2);
+  // Player 2 has started a move on wheel 5. One undo drops it, player 2 stays to move.
+  game.selectWheel(5);
+  press(game, 'left', 2);
+  game.undoMove();
+  assert.deepEqual(game.getState(), states[3]);
+  assert.equal(game.currentPlayer, 2);
+  assert.deepEqual(game.state.lastTurn, { player: 1, wheel: 2 });
+  assert.deepEqual(locked(), [2]);
+  // Back over the turn boundary: player 1 is to move, wheel 4 is locked again.
+  game.undoMove();
+  assert.deepEqual(game.getState(), states[2]);
+  assert.equal(game.currentPlayer, 1);
+  assert.equal(game.state.turnNumber, 3);
+  assert.deepEqual(game.state.lastTurn, { player: 2, wheel: 4 });
+  assert.deepEqual(locked(), [4]);
+  assert.equal(game.selectWheel(4).reason, 'opponent_just_turned');
+  game.undoMove();
+  assert.deepEqual(game.getState(), states[1]);
+  assert.equal(game.currentPlayer, 2);
+  assert.deepEqual(locked(), [3]);
+  game.undoMove();
+  assert.deepEqual(game.getState(), states[0]);
+  assert.equal(game.currentPlayer, 1);
+  assert.equal(game.state.lastTurn, null);
+  assert.deepEqual(locked(), []);
+  assert.equal(game.canUndo(), false);
+  // Forward again, move by move.
+  for (let i = 1; i <= 3; i++) {
+    assert.equal(game.redoMove().ok, true);
+    assert.deepEqual(game.getState(), states[i]);
+    assert.deepEqual(locked(), locks[i]);
+  }
+});
+
+test('undoMove goes back to the very start, one move per call, and redoMove forward again', () => {
+  const game = createGame({ geometry: miniGeometry() });
+  const turns = miniScript().slice(0, 4);
+  const states = [game.getState()];
+  for (const [wheel, moves] of turns) {
+    playTurn(game, wheel, moves);
+    states.push(game.getState());
+  }
+  const fullLog = game.exportLog();
+  for (let i = turns.length - 1; i >= 0; i--) {
+    assert.equal(game.undoMove().ok, true);
+    assert.deepEqual(game.getState(), states[i]);
+  }
+  assert.equal(game.history.length, 0);
+  assert.equal(game.undoMove().reason, 'nothing_to_undo');
+  assert.deepEqual(game.exportLog().actions, []);
+  for (let i = 1; i <= turns.length; i++) {
+    const r = game.redoMove();
+    assert.equal(r.ok, true);
+    assert.equal(r.steps.length, r.count);
+    assert.deepEqual(r.steps.flatMap((step) => step.events), r.events);
+    assert.deepEqual(game.getState(), states[i]);
+  }
+  assert.equal(game.redoMove().reason, 'nothing_to_redo');
+  assert.deepEqual(game.exportLog(), fullLog);
+});
+
+test('undoMove steps back out of a finished game, and a new action drops the redo moves', () => {
+  const game = createGame({ geometry: miniGeometry(), startingOrder: '5-4-3-2-1' });
+  playTurn(game, 1, [['left', 12]]);
+  const before = game.getState();
+  // No end action follows: the game is over in the middle of the move.
+  game.selectWheel(2);
+  press(game, 'right', 12); // the last step loses
+  assert.equal(game.isOver, true);
+  assert.equal(game.undoMove().count, 13);
+  assert.equal(game.isOver, false);
+  assert.deepEqual(game.getState(), before);
+  assert.equal(game.redoMove().count, 13);
+  assert.equal(game.isOver, true);
+  game.undoMove();
+  assert.equal(game.selectWheel(2).ok, true);
+  assert.equal(game.canRedo(), false);
+});
+
+test('export and replay stay exact after undoMove and redoMove', () => {
+  const game = moveGame();
+  playTurn(game, 3, [['right', 2]]);
+  playTurn(game, 4, [['left', 3]]);
+  playTurn(game, 2, [['right', 5]]);
+  const fullLog = game.exportLog();
+  game.undoMove();
+  game.undoMove();
+  // The log is still a list of single actions: the first turn only.
+  assert.deepEqual(game.exportLog().actions, [
+    { player: 1, type: 'select', wheel: 3 },
+    { player: 1, type: 'turn', direction: 'right' },
+    { player: 1, type: 'turn', direction: 'right' },
+    { player: 1, type: 'end' },
+  ]);
+  const short = replay(game.exportJSON());
+  assert.deepEqual(short.getState(), game.getState());
+  game.redoMove();
+  game.redoMove();
+  assert.deepEqual(game.exportLog(), fullLog);
+  const copy = replay(game.exportJSON());
+  assert.deepEqual(copy.getState(), game.getState());
+  assert.deepEqual(copy.exportLog(), fullLog);
+  assert.deepEqual(copy.events(), game.events());
+  // A different move after an undo: the log follows the new line of play.
+  game.undoMove();
+  playTurn(game, 5, [['left', 1]]);
+  assert.equal(game.canRedo(), false);
+  const other = replay(game.exportJSON());
+  assert.deepEqual(other.getState(), game.getState());
+  assert.equal(other.exportLog().actions.length, game.history.length);
+});
+
+test('single-action undo and undoMove can be mixed', () => {
+  const game = moveGame();
+  playTurn(game, 3, [['right', 3]]);
+  const afterTurn = game.getState();
+  // One action back: the end of the turn. Then the rest of the move in one go.
+  game.undo();
+  assert.equal(game.undoMove().count, 4);
+  assert.equal(game.history.length, 0);
+  // One action forward: the selection. Then the rest of the move.
+  assert.equal(game.redo().ok, true);
+  assert.equal(game.state.selected, 3);
+  assert.equal(game.redoMove().count, 4);
+  assert.deepEqual(game.getState(), afterTurn);
+  // A move back, then forward action by action.
+  game.undoMove();
+  for (let i = 0; i < 5; i++) assert.equal(game.redo().ok, true);
+  assert.deepEqual(game.getState(), afterTurn);
+  assert.equal(game.redo().reason, 'nothing_to_redo');
+});

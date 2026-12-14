@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { createGame } from '../src/engine/game.js';
 import { resolvePreset, slotAngle } from '../src/engine/geometry.js';
 import { keyToAction, KEY_HINTS } from '../src/ui/keymap.js';
-import { parseQuery, defaultSettings, gameOptions, pickGeometry, geometryNote, formatTime, ORDER_LABELS, VARIANT_LABELS } from '../src/ui/settings.js';
+import { parseQuery, defaultSettings, gameOptions, pickGeometry, geometryNote, formatTime, moveText, ORDER_LABELS, VARIANT_LABELS } from '../src/ui/settings.js';
 import {
   polar,
   viewRotation,
@@ -44,8 +44,13 @@ test('keys: arrows turn, Enter ends the turn', () => {
 });
 
 test('keys: undo and redo, plain and with Ctrl or Cmd', () => {
+  // Changed on the owner's request: Z and Y work by wheel move, Shift+Z and
+  // Shift+Y by single action. Shift+Z used to be redo.
   assert.deepEqual(keyToAction({ key: 'z' }), { type: 'undo' });
-  assert.deepEqual(keyToAction({ key: 'Z', shiftKey: true }), { type: 'redo' });
+  assert.deepEqual(keyToAction({ key: 'Z', shiftKey: true }), { type: 'undo_step' });
+  assert.deepEqual(keyToAction({ key: 'y' }), { type: 'redo' });
+  assert.deepEqual(keyToAction({ key: 'Y', shiftKey: true }), { type: 'redo_step' });
+  assert.deepEqual(keyToAction({ key: 'z', ctrlKey: true, shiftKey: true }), { type: 'redo' });
   assert.deepEqual(keyToAction({ key: 'z', ctrlKey: true }), { type: 'undo' });
   assert.deepEqual(keyToAction({ key: 'z', metaKey: true }), { type: 'undo' });
   assert.deepEqual(keyToAction({ key: 'Z', metaKey: true, shiftKey: true }), { type: 'redo' });
@@ -78,6 +83,20 @@ test('keys: every on-screen hint has keys and a text', () => {
 });
 
 // ---- settings ----
+
+test('undo text: a wheel move in words', () => {
+  const select = (wheel) => ({ type: 'select', wheel });
+  const turn = { type: 'turn', direction: 'left' };
+  const end = { type: 'end' };
+  assert.equal(moveText([select(3), turn, turn, end]), 'wheel 3, 2 steps and the end of the turn');
+  assert.equal(moveText([select(1), select(4), turn]), 'wheel 4, 1 step');
+  assert.equal(moveText([select(2)]), 'the selection of wheel 2');
+  assert.equal(moveText([end]), 'the end of the turn');
+  // Single actions (Shift+Z, Shift+Y) use the same words.
+  assert.equal(moveText([turn]), '1 step');
+  // The key hints name the unit of undo.
+  assert.ok(/wheel move/.test(KEY_HINTS.find((h) => h.keys === 'Z').text));
+});
 
 test('settings: defaults are solo, order 1-2-3-4-5, standard rules, sound on', () => {
   const s = parseQuery('');
