@@ -185,6 +185,45 @@ async function main() {
   s = await info();
   check(s.history === 0 && s.turn === 1, 'a second R restarts');
 
+  // 3a. A held arrow key keeps turning the wheel. The key steps are small, so
+  // players hold Left or Right. A second keyboard.down on a key that is
+  // already down sends a keydown with repeat true, as the auto-repeat of a
+  // real keyboard does. The repeats come 33 ms apart, about 30 per second.
+  await press(['3']);
+  await page.evaluate(() => {
+    window.heldKeys = [];
+    window.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') window.heldKeys.push(e.repeat); });
+  });
+  const repeats = 12;
+  await page.keyboard.down('ArrowRight');
+  for (let i = 0; i < repeats; i++) {
+    await page.waitForTimeout(33);
+    await page.keyboard.down('ArrowRight');
+  }
+  // The engine applies every key at once: read it before the picture has caught up.
+  const heldAngle = await page.evaluate(() => window.Downfall.game.state.wheels[2]);
+  await page.keyboard.up('ArrowRight');
+  const released = Date.now();
+  await idle();
+  const catchUp = Date.now() - released;
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  const heldKeys = await page.evaluate(() => window.heldKeys);
+  check(heldKeys.length === repeats + 1 && heldKeys[0] === false && heldKeys.slice(1).every((r) => r === true), 'holding Right sends one keydown and ' + repeats + ' auto-repeat keydowns');
+  s = await info();
+  const heldTurn = (repeats + 1) * steps[2];
+  check(heldAngle === heldTurn && s.wheels[2] === heldTurn && s.history === 1 + repeats + 1, 'holding Right turns wheel 3 by ' + (repeats + 1) + ' steps of ' + steps[2] + ' degrees (' + heldTurn + ' degrees)');
+  check(s.viewMatches && catchUp < 1000, 'the picture catches up with the held key (' + catchUp + ' ms after the key is released)');
+  // Held keys that are not turns or undo do nothing: Enter held ends one turn only.
+  await page.keyboard.down('Enter');
+  await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  await idle();
+  s = await info();
+  check(s.turn === 2 && s.history === 1 + repeats + 2, 'a held Enter ends the turn once');
+  await press(['r', 'r']);
+  s = await info();
+  check(s.history === 0 && s.turn === 1, 'restart after the held key check');
+
   // 3b. Sound: off by default, M switches it on and off.
   await press(['3', 'ArrowRight', 'ArrowLeft']);
   s = await info();
