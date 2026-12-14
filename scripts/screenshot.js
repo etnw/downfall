@@ -1285,8 +1285,9 @@ async function main() {
   check(vsEntry.checked && !vsEntry.disabled && /^One player against the computer/.test(vsEntry.text) && !/not built/.test(vsEntry.text), 'mode=vs_computer ticks the entry "' + vsEntry.text + '", which is enabled');
   check(!vsS.computerDisabled && !vsS.twoDisabled, 'the options for the computer and for two sides can be set');
   check(vsS.seats.map((r) => r.value + (r.checked ? '*' : '')).join() === '1*,2' && vsS.views.map((r) => r.value + (r.checked ? '*' : '')).join() === 'hidden*,both', 'defaults: you play player 1, hidden view');
-  check(vsS.levels.map((r) => r.value + (r.checked ? '*' : '') + (r.disabled ? ' off' : '')).join() === 'easy*,medium off,hard off' && vsS.levels.filter((r) => r.disabled).every((r) => /\(not built yet\)$/.test(r.text)) && !/not built/.test(vsS.levels[0].text),
-    'levels: Easy is ticked, Medium and Hard are shown, disabled and labelled "not built yet"');
+  // Changed when medium and hard were built: they were shown disabled and labelled "not built yet".
+  check(vsS.levels.map((r) => r.value + (r.checked ? '*' : '') + (r.disabled ? ' off' : '')).join() === 'easy*,medium,hard' && vsS.levels.every((r) => !/not built/.test(r.text)),
+    'levels: Easy is ticked, Medium and Hard can be chosen');
   check(vsS.first.map((r) => r.value).join() === '1,2,random' && !vsS.analysisDisabled, 'who starts can be chosen, and full undo can be ticked for the hidden view');
   await shot('60-vs-start-screen-1280x800');
   await page.click('input[name="view"][value="both"]');
@@ -1306,7 +1307,10 @@ async function main() {
   check(vsS.seats[1].checked && vsS.views[1].checked && vsS.levels[0].checked && vsS.first[2].checked, 'seat=2, level=easy, view=both and first=random in the address tick these options');
   await page.goto(pageUrl('mode=vs_computer&level=hard'));
   await page.waitForFunction(() => window.Downfall);
-  check((await vsStart()).levels[0].checked, 'level=hard in the address is ignored while that level is not built');
+  check((await vsStart()).levels[2].checked, 'level=hard in the address ticks Hard');
+  await page.goto(pageUrl('mode=vs_computer&level=nonsense'));
+  await page.waitForFunction(() => window.Downfall);
+  check((await vsStart()).levels[0].checked, 'an unknown level in the address is ignored');
   // Started from the start screen with the mouse and Enter.
   await page.click('input[name="seat"][value="2"]');
   await page.click('input[name="view"][value="both"]');
@@ -1627,6 +1631,37 @@ async function main() {
   check(await page.evaluate(() => window.Downfall.game.history.some((entry) => entry.action.player === 2 && entry.events.some((e) => e.type === 'chip_moved' && e.side === 2))), 'chips of the computer moved in that game');
   check(h.log.filter((line) => /far|chip/.test(line)).every((line) => /^Turn \d+: a chip on the far side changed wheels$/.test(line)), 'in the log a chip of the computer is only ever "a chip on the far side changed wheels"');
   await shot('79-vs-hidden-after-' + rounds + '-rounds-fast-mode');
+
+  // 12k. Medium and Hard: some rounds each in the hidden view, at normal
+  // speed for the first reply and then in fast mode. Hard is given the
+  // human's side, but the page of the human stays as hidden as before.
+  for (const level of ['medium', 'hard']) {
+    await page.goto(pageUrl('mode=vs_computer&view=hidden&seat=1&first=1&seed=5&start=1&level=' + level));
+    await page.waitForFunction(() => window.Downfall && window.Downfall.game);
+    await press(firstTurn);
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => window.Downfall.versus.moving && document.getElementById('hot-banner').textContent === 'Computer is moving');
+    await idle();
+    await frames();
+    h = await hotInfo();
+    v = await versus();
+    check(v.level === level && v.current === 1 && h.banner === 'Your move' && v.actions[v.actions.length - 1] === '2:end' && new RegExp('level ' + level).test(h.setup), level + ': the computer answered the first turn (' + v.actions.filter((a) => a.startsWith('2:turn')).length + ' key steps)');
+    checkHumanOnly(h, v, 1, level + ', after its reply');
+    await page.evaluate(() => window.Downfall.act({ type: 'fast' }));
+    let levelLeaks = 0;
+    let levelRounds = 0;
+    for (; levelRounds < 8; levelRounds++) {
+      h = await hotInfo();
+      if (h.result !== null) break;
+      if (h.elementsOf[2] !== 0 || h.wordsOf[2] || h.chipIds || h.boards.join() !== '1') levelLeaks += 1;
+      const open = [1, 2, 3, 4, 5].filter((w) => !h.lockedOn.includes(w));
+      await press([String(open[levelRounds % open.length]), 'ArrowRight', 'ArrowLeft', 'Enter']);
+    }
+    h = await hotInfo();
+    const far = await page.evaluate(() => window.Downfall.game.history.filter((entry) => entry.action.player === 2).reduce((n, entry) => n + entry.events.filter((e) => e.type === 'chip_moved' && e.side === 2).length, 0));
+    check(levelLeaks === 0 && (levelRounds === 8 || h.result !== null), level + ': ' + levelRounds + ' more rounds in fast mode, nothing of the computer entered the page (' + far + ' moves of its chips by its own turns)');
+    await shot(level === 'medium' ? '80-vs-hidden-medium-after-some-rounds' : '81-vs-hidden-hard-after-some-rounds');
+  }
   await page.setViewportSize({ width: 1280, height: 800 });
 
   // 9. Solo practice in other window sizes.
