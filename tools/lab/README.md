@@ -26,7 +26,7 @@ Every run prints the null experiment first, then a markdown summary, and writes 
 
 The lab does not drive `Game` objects directly: a game is about 1000 to 2000 key steps and a policy tries several thousand turns before each move, which is too slow on the engine (it clones the whole state for the history on every key). `sim.js` is a second implementation of the same physics and rules on one flat array with lookup tables. The tables are filled by the engine's own geometry functions, so the two cannot drift apart silently:
 
-- `test/lab-sim.test.js` writes lab games as engine logs, replays them with the engine's `replay()` (select, turn, end) and compares all wheels, chutes, slots, trays and the result, for both presets and all three starting orders.
+- `test/lab-sim.test.js` writes lab games as engine logs, replays them with the engine's `replay()` (select, turn, end) and compares all wheels, chutes, slots, trays and the result, for every preset and all three starting orders.
 - `--verify` does that for every game of a run and counts the differences.
 
 Rules: standard two player game, ten chips each, optional rules off (no three in a row limit, no classic penalty). A player may not turn the wheel the opponent just turned (with the exception for a last chip in wheel 5). The first mover alternates: player 1 starts the even game numbers of a batch. A turn is one wheel, one direction, 1 to 60 key steps (one full turn of the wheel); turning back and forth inside a turn is not modelled. Every game has a turn cap (`--turn-cap`, default 400 turns of both players together); a game that reaches it is reported as "stalled", never dropped.
@@ -67,7 +67,7 @@ Each batch is one preset, one policy pair (player 1, player 2), one starting ord
 
 Slot 1 of side 2 sits at `startAngle + sideOffset` in that side's own view, and side 2 sees the frame mirrored. The two sides are equal (the same position after every turn) when `sideOffset = -2 x startAngle` modulo the slot pitch. `--offsets mirror` sets that. For `best_estimate` (start angles 0) these are the offsets 0, 0, 0, 0, 0. For `diagram_3` they are 70, 33.4, 0, 9.4, 43.6, and offsets of 0 are not the null geometry there, because its start angles are not 0.
 
-With equal sides and the same policy on both sides the game is symmetric, so player 1's share must be one half, whoever starts. Every run plays this first (sequential vs sequential on every preset of config/geometry.json with mirror offsets, `--null-games` games each, default 400) and prints PASS or FAIL. The check allows 3.3 standard deviations (0.5 / sqrt(n) each) around 50 percent: a fair harness fails about once in 1000 seeds. `test/lab-null.test.js` has the same check with 300 games (allowed distance about 9.5 points) and a stronger exact one: with equal sides a game and the same game with the other first mover must be mirror images of each other, for all four policies.
+With equal sides and the same policy on both sides the game is symmetric, so player 1's share must be one half, whoever starts. Every run plays this first (sequential vs sequential on every preset of config/geometry.json with mirror offsets, each equal sides geometry once: presets that differ in their side offsets only, like the `balanced` ones, share it, `--null-games` games each, default 400) and prints PASS or FAIL. The check allows 3.3 standard deviations (0.5 / sqrt(n) each) around 50 percent: a fair harness fails about once in 1000 seeds. `test/lab-null.test.js` has the same check with 300 games (allowed distance about 9.5 points) and a stronger exact one: with equal sides a game and the same game with the other first mover must be mirror images of each other, for all four policies.
 
 Note what equal sides mean in play: every turn moves both players' chips in the same way, the two sides stay in the same position all game, and the player whose turn drops the last chip wins.
 
@@ -123,9 +123,11 @@ FROM positions p JOIN games g ON g.run = p.run AND g.game = p.game GROUP BY g.p1
 
 Measured on a 4 CPU container with 4 worker threads and default settings: 145 to 149 games per second for sequential vs sequential (sweeps of 44000 and 60800 games), 25.7 games per second for pipeline vs pipeline (15200 games). Every run prints its own rate. One game is about 80 to 170 turns and 1100 to 2200 key steps. On one core sequential costs about 25 ms per game and pipeline against pipeline about 130 ms (seven enumerations of up to 600 turns per move; profiling shows the time in the enumeration and the progress function). The hot path skips the fall check at wheel angles where no slot of the turned wheel sits on a gate, and runs the full settle only when a transfer that touches the turned wheel can fire. The engine itself was not changed.
 
-## First findings
+## Findings
 
 `results/FINDINGS.md` has the first measurements (null experiment, the placeholder offsets, pipeline against sequential, four offset sweeps with the breakdown by wheel, the other starting orders), with the commands that produced them. `results/<runid>/` holds the summary of each run.
+
+`results/balance/REPORT.md` is the balance search for the side offsets (15 December 2026): fair and rich offsets for `diagram_3`, the confirmed finalists, their robustness, and the trade-off between fairness and interference. Its three best candidates are the presets `balanced_1` to `balanced_3` of `config/geometry.json`.
 
 ## Limits and choices
 

@@ -128,6 +128,10 @@ Not one of 4000 games ended with a full tray. With these orders the first chips 
 
 The two hunter rows are equal on purpose of the policy, not by a mistake: hunter ends the game by dropping the first opponent chip that comes down (after about 40 turns), and until then the two orders differ only in chip numbers that play no part.
 
+## Follow-up: balance search (15 December 2026)
+
+The open design question of (d), fair and rich together, was taken up in a search over the side offsets: `balance/REPORT.md` (summary in `balance/SUMMARY.md`). It added the presets `balanced_1`, `balanced_2` and `balanced_3` to `config/geometry.json`.
+
 ## Speed
 
 4 CPUs, 4 worker threads: 145 to 149 games per second for sequential vs sequential (sweeps of 44000 and 60800 games), 25.7 games per second for pipeline vs pipeline (15200 games), 24.4 games per second for the mixed run `a_default` with the engine check on every game. In total 206800 games.
