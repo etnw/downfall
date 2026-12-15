@@ -4,6 +4,8 @@
 //   node tools/lab/balance.js gen <kind> [options] > combos.txt
 //   node tools/lab/balance.js merge <out.csv> <run folder> [...]
 //   node tools/lab/balance.js select <merged.csv> [options] > combos.txt
+//   node tools/lab/balance.js table <run folder> [...]
+//   node tools/lab/balance.js records <run folder> [...] > records.csv
 // See tools/lab/results/balance/REPORT.md for how it was used.
 
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -177,6 +179,83 @@ export function shareText(p, n) {
   return (100 * w.p).toFixed(1) + '% [' + (100 * w.lo).toFixed(1) + ', ' + (100 * w.hi).toFixed(1) + ']';
 }
 
+// One record per batch of a run's summary.json, with counts and intervals.
+export function batchRecords(summary) {
+  return summary.batches
+    .filter((b) => b.kind !== 'null')
+    .map((b) => {
+      const a = b.summary.all;
+      const wins = (cell) => Math.round(cell.side_share.p * cell.side_share.n) || 0;
+      return {
+        run: summary.run,
+        preset: b.preset,
+        offsets: b.preset.includes('@o=') ? b.preset.split('@o=')[1].split(';')[0] : '',
+        pair: b.policies.join(':'),
+        games: a.games,
+        decided: a.decided,
+        p1_wins: wins(a),
+        side_share: a.side_share,
+        side_share_p1_first: b.summary.p1_first.side_share,
+        side_share_p2_first: b.summary.p2_first.side_share,
+        first_mover: a.first_mover_win,
+        interference: a.interference_rate,
+        forced: a.games ? a.reasons.forced_wrong_order / a.games : null,
+        own_wrong: a.games ? a.reasons.own_wrong_order / a.games : null,
+        stalled: a.games ? a.reasons.stalled / a.games : null,
+        garble: a.garble_opportunity,
+        turns: a.mean_turns,
+        one_short: a.reasons.finished ? a.margins[1] / a.reasons.finished : null,
+        close_finish: a.close_finish.p,
+      };
+    });
+}
+
+// Both seatings of pipeline against sequential pooled: player 1's share of
+// the decided games, and the pipeline policy's win share on each side.
+export function mixedRecord(records) {
+  const ps = records.find((r) => r.pair === PAIRS.ps);
+  const sp = records.find((r) => r.pair === PAIRS.sp);
+  if (!ps || !sp) return null;
+  return {
+    side_share: wilson(ps.p1_wins + sp.p1_wins, ps.decided + sp.decided),
+    pipeline_as_p1: ps.side_share,
+    pipeline_as_p2: wilson(sp.decided - sp.p1_wins, sp.decided),
+  };
+}
+
+const pct = (x) => (x === null || x === undefined ? 'n/a' : (100 * x).toFixed(1) + '%');
+const ci = (w) => (!w || w.p === null ? 'n/a' : pct(w.p) + ' [' + (100 * w.lo).toFixed(1) + ', ' + (100 * w.hi).toFixed(1) + ']');
+
+// Markdown tables of a run, one per combination of side offsets.
+export function runTables(summary) {
+  const records = batchRecords(summary);
+  let out = '';
+  for (const preset of [...new Set(records.map((r) => r.preset))]) {
+    const list = records.filter((r) => r.preset === preset);
+    out += '**`' + (list[0].offsets || preset) + '`** (run `' + summary.run + '`)\n\n';
+    out += '| pair (player 1 : player 2) | games | player 1 share | when player 1 starts | when player 2 starts | first mover wins | interference | ended by forced wrong order | garble opportunity | turns | loser one chip short | stalled |\n|---|---|---|---|---|---|---|---|---|---|---|---|\n';
+    for (const r of list) {
+      out += '| ' + [r.pair, r.games, ci(r.side_share), pct(r.side_share_p1_first.p), pct(r.side_share_p2_first.p), ci(r.first_mover), pct(r.interference), pct(r.forced), ci(r.garble), r.turns.toFixed(0), pct(r.one_short), pct(r.stalled)].join(' | ') + ' |\n';
+    }
+    const mix = mixedRecord(list);
+    if (mix) out += '\nPipeline against sequential, both seatings pooled: player 1 share ' + ci(mix.side_share) + '. Pipeline wins ' + ci(mix.pipeline_as_p1) + ' as player 1 and ' + ci(mix.pipeline_as_p2) + ' as player 2.\n';
+    out += '\n';
+  }
+  return out;
+}
+
+const RECORD_COLUMNS = ['run', 'offsets', 'pair', 'games', 'decided', 'side_share', 'side_share_lo', 'side_share_hi', 'side_share_p1_first', 'side_share_p2_first', 'first_mover', 'first_mover_lo', 'first_mover_hi', 'interference', 'forced', 'own_wrong', 'stalled', 'garble', 'turns', 'one_short'];
+
+export function recordsCsv(records) {
+  const lines = [RECORD_COLUMNS.join(',')];
+  const f = (x) => (x === null || x === undefined ? '' : typeof x === 'number' && !Number.isInteger(x) ? x.toFixed(4) : x);
+  for (const r of records) {
+    const flat = { ...r, offsets: '"' + r.offsets + '"', side_share: r.side_share.p, side_share_lo: r.side_share.lo, side_share_hi: r.side_share.hi, side_share_p1_first: r.side_share_p1_first.p, side_share_p2_first: r.side_share_p2_first.p, first_mover: r.first_mover.p, first_mover_lo: r.first_mover.lo, first_mover_hi: r.first_mover.hi, garble: r.garble.p };
+    lines.push(RECORD_COLUMNS.map((c) => f(flat[c])).join(','));
+  }
+  return lines.join('\n') + '\n';
+}
+
 function options(argv) {
   const out = { _: [] };
   for (let i = 0; i < argv.length; i++) {
@@ -221,8 +300,12 @@ function main() {
     });
     process.stdout.write(formatCombos(picked.map((r) => r.offsets)));
     console.error(picked.length + ' combinations selected');
+  } else if (command === 'table' || command === 'records') {
+    const summaries = args._.slice(1).map((dir) => JSON.parse(readFileSync(join(dir, 'summary.json'), 'utf8')));
+    if (command === 'table') process.stdout.write(summaries.map(runTables).join(''));
+    else process.stdout.write(recordsCsv(summaries.flatMap(batchRecords)));
   } else {
-    console.error('usage: balance.js gen <random|partial|near|star|around|shifts|wheel> [--count N --seed N --step N --reach N --deltas A,B --wheel N --from FILE --combo A,B,C,D,E]\n       balance.js merge <out.csv> <run folder> [...]\n       balance.js select <merged.csv> [--keys ss,pp,mix --within 0.1 --top N --rich 1 --min-games N]');
+    console.error('usage: balance.js gen <random|partial|near|star|around|shifts|wheel> [--count N --seed N --step N --reach N --deltas A,B --wheel N --from FILE --combo A,B,C,D,E]\n       balance.js merge <out.csv> <run folder> [...]\n       balance.js select <merged.csv> [--keys ss,pp,mix --within 0.1 --top N --rich 1 --min-games N]\n       balance.js table <run folder> [...]     markdown tables per combination\n       balance.js records <run folder> [...]   the same numbers as CSV');
     process.exitCode = 1;
   }
 }

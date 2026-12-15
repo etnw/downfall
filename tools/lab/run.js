@@ -80,7 +80,8 @@ export function buildPlan(input, geometryFile = loadGeometryFile().file) {
       const mirrored = withValues(base, mirrorOffsets(base), null);
       // Presets that differ in their side offsets only have the same equal
       // sides geometry: play it once.
-      const key = JSON.stringify({ ...mirrored, _comment: null, status: null, sideOffsetSource: null });
+      const { _comment, status, sideOffsetSource, ...physical } = mirrored;
+      const key = JSON.stringify(physical);
       if (seen.has(key)) continue;
       seen.add(key);
       presets.push(presetEntry(id, name, mirrored));

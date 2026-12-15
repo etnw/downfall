@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { loadGeometryFile } from '../src/engine/load-node.js';
 import { mirrorOffsets, pitches } from '../tools/lab/grid.js';
 import { wrap, normalise, uniqueCombos, parseCombos, formatCombos, randomCombos, partialMirrors, nearMirrors, starNeighbours, randomNeighbours, alignmentShifts, wheelSweep } from '../tools/lab/combos.js';
-import { parseCsv, addSweepRow, summariseCombo, mergedCsv, paretoFront, selectRecords, shareText, PAIRS } from '../tools/lab/balance.js';
+import { parseCsv, addSweepRow, summariseCombo, mergedCsv, paretoFront, selectRecords, shareText, batchRecords, mixedRecord, runTables, recordsCsv, PAIRS } from '../tools/lab/balance.js';
 import { buildPlan, executeRun } from '../tools/lab/run.js';
 import { sweepCsv } from '../tools/lab/report.js';
 
@@ -133,4 +133,24 @@ test('pareto front, selection and interval text', () => {
   assert.deepEqual(selectRecords(picked, { within: 0.1, keys: ['ss'], rich: true, top: 2 }).map((r) => r.interference), [0.3, 0.2]);
   assert.equal(shareText(0.5, 100), '50.0% [40.4, 59.6]');
   assert.equal(shareText(null, 0), 'n/a');
+});
+
+test('tables of a run: one record per batch, mixed seatings pooled', async () => {
+  const combos = [[180, 60, 90, 45, 36]];
+  const plan = buildPlan({ nullGames: 2, games: 8, combos, pairs: [['sequential', 'sequential'], ['pipeline', 'sequential'], ['sequential', 'pipeline']] }, file);
+  const summary = await executeRun(plan, { workers: 0, write: false });
+  const records = batchRecords(summary);
+  assert.equal(records.length, 3, 'the null batches are left out');
+  assert.equal(records[0].offsets, '180,60,90,45,36');
+  assert.equal(records[1].pair, 'pipeline:sequential');
+  const [, ps, sp] = records;
+  const mix = mixedRecord(records);
+  assert.equal(mix.side_share.n, ps.decided + sp.decided);
+  assert.ok(Math.abs(mix.side_share.p - (ps.p1_wins + sp.p1_wins) / (ps.decided + sp.decided)) < 1e-9);
+  assert.ok(Math.abs(mix.pipeline_as_p2.p - (sp.decided - sp.p1_wins) / sp.decided) < 1e-9);
+  assert.equal(mixedRecord(records.slice(0, 1)), null);
+  const text = runTables(summary);
+  assert.ok(text.includes('**`180,60,90,45,36`**') && text.includes('both seatings pooled'));
+  assert.equal(parseCsv(recordsCsv(records)).length, 3);
+  assert.equal(parseCsv(recordsCsv(records))[0].offsets, '180,60,90,45,36');
 });
