@@ -1,6 +1,6 @@
 # Downfall lab data
 
-Raw data of the Downfall measurement lab (`tools/lab` on the code branch `analysis-lab`). This branch has no code and no history in common with the code branches: it holds one folder per lab run, this file and `SCHEMA.md` (the data dictionary, copied from `tools/lab/SCHEMA.md`).
+Raw data of the Downfall measurement lab (`tools/lab` on the code branches `analysis-lab` and `main`). This branch has no code and no history in common with the code branches: it holds one folder per lab run, this file and `SCHEMA.md` (the data dictionary, copied from `tools/lab/SCHEMA.md`).
 
 ## Layout
 
@@ -31,6 +31,21 @@ A run id is the date, a label and a short hash of the options. Files above 18 MB
 | `20261214-f_confirm-5a758adf`, `-925e4573`, `-fb69a807` | three balanced candidates played again, 1000 games per pair, seed 7 |
 
 206800 games in total. The findings drawn from them are in `tools/lab/results/FINDINGS.md` on the code branch.
+
+### Balance search (15 December 2026)
+
+27 runs with 622260 games, all with a list of side offset combinations (`--combos`) on `diagram_3`. Report and run table with the options of every run: `tools/lab/results/balance/REPORT.md` on the code branch. The screening runs keep the engine logs of their first 20 games only (`--log-first 20 --no-forced-logs`) and sample 1 or 2 percent of the positions; any game can still be replayed from its row.
+
+| runs | what |
+|---|---|
+| `20261215-bal1_screen_seq-9298f0ed`, `20261215-bal1b_screen_seq-1597e4d0` | stage 1: 1599 combinations, sequential vs sequential, 60 games, then 120 more for 593 of them |
+| `20261215-bal2a_screen_pipe-9244c3c3`, `20261215-bal2b_screen_mixed-85705e08`, `20261215-bal2c_shortlist-55721558`, `20261215-bal2c_shortlist_seq-03d49f3b` | stage 2: pipeline vs pipeline and pipeline against sequential in both seatings on the survivors |
+| `20261215-bal3a_refine_seq-c028152a`, `20261215-bal3b_refine_pipe-281bf527`, `20261215-bal3b_refine_seq-41827eff`, `20261215-bal3c_semifinal_pipe-95541499`, `20261215-bal3c_semifinal_seq-91213fda` | stage 3: neighbours, alignment shifts of 1 to 5 degrees, wheel sweeps, semifinal |
+| `20261215-bal4_confirm_seed41-394e078a`, `20261215-bal4_confirm_seed42-77da68e7` | stage 4: five finalists, five policy pairs, 1000 games each, two fresh seeds; the first with every game checked against the real engine and with full logs |
+| `20261215-bal4_robust_eps005-bb299a8e`, `20261215-bal4_robust_eps02-7c94e8d0`, `20261215-bal4_robust_look1-c0787aa0` | the same finalists with epsilon 0.05, epsilon 0.2, pipeline lookahead 1 |
+| `20261215-bal5a_rich_grid_seq-dcba8693`, `20261215-bal5b_rich_pipe-a54b5fec`, `20261215-bal5c_rich_semifinal_pipe-a75ac553`, `20261215-bal5c_rich_semifinal_seq-2121f3d3` | stage 5: wheels 3, 4, 5 on the equal sides offsets, wheels 1 and 2 on a grid |
+| `20261215-bal5d_rich_confirm_seed54-4fa28799`, `20261215-bal5d_rich_confirm_seed55-fc1584d6`, `20261215-bal5d_rich_robust_eps005-11ee8580`, `20261215-bal5d_rich_robust_eps02-70b509f4`, `20261215-bal5d_rich_robust_look1-5162beee` | two more finalists: confirmation (the first with the engine check) and robustness |
+| `20261215-bal5e_shifts_seq-0a387e52` | alignment shifts of the offsets of the preset `balanced_1` |
 
 ## Loading
 
