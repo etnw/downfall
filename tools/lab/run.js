@@ -23,7 +23,7 @@ export const DEFAULT_DATA_DIR = join(LAB_DIR, 'data');
 export const TASK_GAMES = 20;
 
 export const DEFAULT_OPTIONS = {
-  preset: null, // name in config/geometry.json, null is the file's default
+  preset: 'diagram_3', // name in config/geometry.json; fixed so that lab runs stay comparable when the game's default preset changes
   offsets: null, // five side offsets, or 'mirror'
   startAngles: null, // five start angles
   pairs: [['sequential', 'sequential']],

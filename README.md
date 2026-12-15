@@ -4,7 +4,7 @@ A computer version of the 1970s two-sided Milton Bradley board game Downfall (Ge
 
 Status: the engine (phase 1), a playable solo game in one HTML file (phase 2, with the build-time geometry of phase 2b and the solo mode of phase 3) the mode for two players side by side (phase 4), the mode for two players with a hidden side (phase 5, hot seat) and the mode for one player against the computer (phase 6) are built, with the three computer levels Easy, Medium and Hard.
 
-Plan and rules research: [261214v17_downfall-rules-and-plan.md](261214v17_downfall-rules-and-plan.md). Earlier versions are in `_archive/`.
+Plan and rules research: [261215_downfall-rules-and-plan.md](261215_downfall-rules-and-plan.md). Earlier versions are in `_archive/`.
 
 The geometry lives in `config/geometry.json`, which holds five presets (two geometries and three variants of the measured one with other side offsets). The game draws and plays whatever that file says, and says on its start screen which preset is in use and what is known about it. See "Geometry presets" below.
 
@@ -181,13 +181,13 @@ Add them after the file name, for example `downfall.html?order=54321&start=1`.
 
 | Preset | What it is |
 |---|---|
-| `diagram_3` (default) | Wheel sizes, wheel positions, slot layout, start angles, start arrows, slot width, slot depth and hub size measured on Diagram 3 of the official rule sheet (Golden 1994 instructions). |
+| `diagram_3` | Wheel sizes, wheel positions, slot layout, start angles, start arrows, slot width, slot depth and hub size measured on Diagram 3 of the official rule sheet (Golden 1994 instructions). |
 | `best_estimate` | The earlier placeholder: invented sizes and positions with touching wheels, start angles 0, one slot tolerance of 8 degrees. Not measured. |
-| `balanced_1` | `diagram_3` with the side offsets 88, 6.4, 0, 9.4, 43.6. Side offsets chosen by balance search, not measured from the real game. The most balanced candidate of the search, with about twice the usual interference between the players. |
+| `balanced_1` (default) | `diagram_3` with the side offsets 88, 6.4, 0, 9.4, 43.6. Side offsets chosen by balance search, not measured from the real game. The most balanced candidate of the search, with about twice the usual interference between the players. |
 | `balanced_2` | `diagram_3` with the side offsets 93, 4, 60, 75, 28. Chosen by balance search, not measured. Balanced, little interference. |
 | `balanced_3` | `diagram_3` with the side offsets 104, 41, 73, 22, 18. Chosen by balance search, not measured. Balanced for the two simpler policies and their mix, not for the one that watches the opponent. |
 
-Pick one on the start screen (key G) or with `geometry=NAME` in the address, for example `geometry=diagram_3` or `geometry=balanced_1`. The default is the preset named by `"default"` in `config/geometry.json`. `diagram_3` is the default because the planner in `scripts/solver.js` wins a standard solo game with it for the orders 1-2-3-4-5 and 5-4-3-2-1 (`test/solver.test.js` checks this for every preset).
+Pick one on the start screen (key G) or with `geometry=NAME` in the address, for example `geometry=diagram_3` or `geometry=balanced_1`. The default is the preset named by `"default"` in `config/geometry.json`. `balanced_1` is the default: it was the most balanced geometry of the balance search (`tools/lab/results/balance/REPORT.md`). The planner in `scripts/solver.js` wins a standard solo game with every preset for the orders 1-2-3-4-5 and 5-4-3-2-1 (`test/solver.test.js` checks this). Lab runs default to `diagram_3` as their base.
 
 What `diagram_3` knows and does not know:
 

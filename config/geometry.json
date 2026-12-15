@@ -9,7 +9,7 @@
     "Optional values: maxRimGap (largest rim gap of a link as a fraction of the smaller radius, 0 when absent: linked wheels must touch), slotWidth (linear slot width in units; the angular tolerance of each wheel is then asin(slotWidth / diameter)), hubRadius, and per wheel slotTolerance (overrides the derived value), slotInner (inner end of the slot as a fraction of the radius, drawing only) and arrowAngle (start arrow, drawing only)."
   ],
   "formatVersion": 1,
-  "default": "diagram_3",
+  "default": "balanced_1",
   "presets": {
     "best_estimate": {
       "status": "estimate",

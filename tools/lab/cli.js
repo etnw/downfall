@@ -18,7 +18,7 @@ import { playGame } from './play.js';
 import { engineLog, simResult, engineDifferences } from './enginelog.js';
 
 const HELP = `Downfall lab. Options (defaults in brackets):
-  --preset NAME          preset of config/geometry.json [the file's default]
+  --preset NAME          preset of config/geometry.json [diagram_3]
   --offsets A,B,C,D,E    side offsets of the five wheels, or "mirror" (both sides equal)
   --start-angles A,..,E  start angles of the five wheels
   --pairs P1:P2,...      policy pairs, player 1 first [sequential:sequential]

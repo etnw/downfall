@@ -28,11 +28,13 @@ function writeTemp(content) {
   return path;
 }
 
-// The default was best_estimate until the preset measured from Diagram 3 of
+// The default was best_estimate until diagram_3 replaced it, and diagram_3 until
+// the balance search gave balanced_1 (tools/lab/results/balance/REPORT.md).
+// Earlier note: best_estimate was the default until the preset measured from Diagram 3 of
 // the rule sheet was added and passed the solver check (test/solver.test.js).
 test('shipped geometry file loads without errors and names its default', () => {
   const { file, warnings } = loadGeometryFile();
-  assert.equal(file.default, 'diagram_3');
+  assert.equal(file.default, 'balanced_1');
   assert.ok(file.presets.best_estimate);
   assert.ok(file.presets.diagram_3);
   assert.deepEqual(warnings, []);

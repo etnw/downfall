@@ -8,7 +8,7 @@ A developer tool that plays many games of Downfall between computer policies and
 
 ```
 npm run lab -- --help
-npm run lab -- --games 400                                   # sequential vs sequential on the default preset
+npm run lab -- --games 400                                   # sequential vs sequential on diagram_3 (the lab base preset)
 npm run lab -- --pairs pipeline:sequential,sequential:pipeline --games 1000
 npm run lab -- --offsets 180,60,90,45,36 --order all         # own side offsets, all three starting orders
 npm run lab -- --offsets mirror                              # both sides equal (the null geometry)
