@@ -360,6 +360,11 @@ test('settings: the note says what a preset is: measured from the diagram or a p
   assert.ok(/placeholder estimate \(preset "best_estimate"\)/.test(placeholder.short));
   assert.ok(/not measured/.test(placeholder.long));
   assert.notEqual(measured.label, placeholder.label);
+  const balanced = geometryNote('balanced_1', file.presets.balanced_1);
+  assert.ok(/measured from Diagram 3/.test(balanced.short) && /chosen by balance search, not measured/.test(balanced.short));
+  assert.ok(!/unknown placeholder/.test(balanced.short + balanced.long));
+  assert.ok(/not measured from the real game/.test(balanced.long));
+  assert.equal(new Set([measured.label, placeholder.label, balanced.label, geometryNote('balanced_2', file.presets.balanced_2).label]).size, 4);
   // A preset without a known status is described as a placeholder.
   assert.ok(/placeholder estimate/.test(geometryNote('mini', miniGeometry()).short));
 });

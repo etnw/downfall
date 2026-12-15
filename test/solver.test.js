@@ -15,8 +15,10 @@ import { ofType } from './helpers.js';
 
 const { file } = loadGeometryFile();
 
-test('both presets are checked, and the default is one of them', () => {
-  assert.deepEqual(Object.keys(file.presets), ['best_estimate', 'diagram_3']);
+// The balanced presets are diagram_3 with other side offsets (balance search
+// of the lab), so a solo game on them plays as on diagram_3.
+test('every preset is checked, and the default is one of them', () => {
+  assert.deepEqual(Object.keys(file.presets), ['best_estimate', 'diagram_3', 'balanced_1', 'balanced_2', 'balanced_3']);
   assert.ok(file.default in file.presets);
 });
 

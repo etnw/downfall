@@ -38,6 +38,26 @@ test('shipped geometry file loads without errors and names its default', () => {
   assert.deepEqual(warnings, []);
 });
 
+// The balanced presets come from the balance search of the lab
+// (tools/lab/results/balance/REPORT.md): diagram_3 with other side offsets.
+test('balanced presets are diagram_3 with other side offsets, marked as not measured', () => {
+  const { file } = loadGeometryFile();
+  const base = file.presets.diagram_3;
+  const seen = new Set([base.wheels.map((w) => w.sideOffset).join(',')]);
+  for (const name of ['balanced_1', 'balanced_2', 'balanced_3']) {
+    const preset = file.presets[name];
+    assert.ok(preset, name + ' exists');
+    assert.equal(preset.sideOffsetSource, 'balance_search');
+    assert.ok(preset._comment.includes('side offsets chosen by balance search, not measured from the real game'), name + ' says where its offsets come from');
+    const strip = (p) => ({ ...p, _comment: null, sideOffsetSource: null, wheels: p.wheels.map((w) => ({ ...w, sideOffset: null })) });
+    assert.deepEqual(strip(preset), strip(base), name + ' differs from diagram_3 in its side offsets only');
+    const offsets = preset.wheels.map((w) => w.sideOffset);
+    offsets.forEach((v, i) => assert.ok(v >= 0 && v < 360 / preset.wheels[i].slotCount, name + ': offset inside the slot pitch'));
+    assert.ok(!seen.has(offsets.join(',')), name + ' has its own offsets');
+    seen.add(offsets.join(','));
+  }
+});
+
 test('best_estimate is marked as an estimate and has the planned wheel data', () => {
   const { name, preset } = loadPreset('best_estimate');
   assert.equal(name, 'best_estimate');

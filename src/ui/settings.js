@@ -144,6 +144,14 @@ export function pickGeometry(geometries, wanted) {
 export function geometryNote(name, preset) {
   if (preset.status === 'measured_from_diagram') {
     const short = 'Geometry: measured from Diagram 3 of the rule sheet (preset "' + name + '").';
+    // Presets whose side offsets come from the balance search of the lab.
+    if (preset.sideOffsetSource === 'balance_search') {
+      return {
+        label: 'Diagram 3, side offsets from the balance search (' + name + ')',
+        short: short + ' Side offset: chosen by balance search, not measured.',
+        long: short + ' Wheel sizes, positions, slots and start angles were measured on the drawing, not on a real copy of the game. The offset between the two sides was chosen by a balance search between computer policies; it is not measured from the real game. The chute and tray angles are estimates.',
+      };
+    }
     return {
       label: 'Measured from Diagram 3 of the rule sheet (' + name + ')',
       short: short + ' Side offset: unknown placeholder.',

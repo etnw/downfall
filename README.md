@@ -6,7 +6,7 @@ Status: the engine (phase 1), a playable solo game in one HTML file (phase 2, wi
 
 Plan and rules research: [261214v17_downfall-rules-and-plan.md](261214v17_downfall-rules-and-plan.md). Earlier versions are in `_archive/`.
 
-The geometry lives in `config/geometry.json`, which holds two presets. The game draws and plays whatever that file says, and says on its start screen which preset is in use and what is known about it. See "Geometry presets" below.
+The geometry lives in `config/geometry.json`, which holds five presets (two geometries and three variants of the measured one with other side offsets). The game draws and plays whatever that file says, and says on its start screen which preset is in use and what is known about it. See "Geometry presets" below.
 
 ## Play
 
@@ -16,7 +16,7 @@ Needs Node 18 or newer for the build. No packages to install, no network access.
 npm run build
 ```
 
-This writes `dist/downfall.html` (not kept in git). Open that file in a browser, for example by double click. It is one self-contained page: engine, interface, styles, sound and both geometry presets are inside, and it loads nothing else, so it runs offline.
+This writes `dist/downfall.html` (not kept in git). Open that file in a browser, for example by double click. It is one self-contained page: engine, interface, styles, sound and all geometry presets are inside, and it loads nothing else, so it runs offline.
 
 The start screen offers the mode: "Solo practice", "Two players, side by side", "Two players, one hidden" and "One player against the computer". All four are built.
 
@@ -170,7 +170,7 @@ Add them after the file name, for example `downfall.html?order=54321&start=1`.
 | `variant` | `standard`, `beginner` or `random` |
 | `chuteA=right` | Third starting order only: the 5-5-3-3-1 chute is the right one |
 | `seed` | Whole number for the random variant, for `first=random` and for the computer. The same seed gives the same loading order, the same starting player and the same choices of the computer in the same positions. Without it a new seed is drawn for every game. |
-| `geometry` | Name of a geometry preset: `diagram_3` or `best_estimate`. Without it, or with an unknown name, the default preset of the build is used. |
+| `geometry` | Name of a geometry preset: `diagram_3`, `best_estimate`, `balanced_1`, `balanced_2` or `balanced_3`. Without it, or with an unknown name, the default preset of the build is used. |
 | `start=1` | Skip the start screen |
 | `fast=1`, `debug=1` | Start with fast mode or debug drawing |
 | `sound=on` | Start with sound. It is heard from the first key press or click on, because browsers do not allow sound earlier. Without the option sound is off. The earlier `mute` option was removed. |
@@ -183,8 +183,11 @@ Add them after the file name, for example `downfall.html?order=54321&start=1`.
 |---|---|
 | `diagram_3` (default) | Wheel sizes, wheel positions, slot layout, start angles, start arrows, slot width, slot depth and hub size measured on Diagram 3 of the official rule sheet (Golden 1994 instructions). |
 | `best_estimate` | The earlier placeholder: invented sizes and positions with touching wheels, start angles 0, one slot tolerance of 8 degrees. Not measured. |
+| `balanced_1` | `diagram_3` with the side offsets 88, 6.4, 0, 9.4, 43.6. Side offsets chosen by balance search, not measured from the real game. The most balanced candidate of the search, with about twice the usual interference between the players. |
+| `balanced_2` | `diagram_3` with the side offsets 93, 4, 60, 75, 28. Chosen by balance search, not measured. Balanced, little interference. |
+| `balanced_3` | `diagram_3` with the side offsets 104, 41, 73, 22, 18. Chosen by balance search, not measured. Balanced for the two simpler policies and their mix, not for the one that watches the opponent. |
 
-Pick one on the start screen (key G) or with `geometry=diagram_3` or `geometry=best_estimate` in the address. The default is the preset named by `"default"` in `config/geometry.json`. `diagram_3` is the default because the planner in `scripts/solver.js` wins a standard solo game with it for the orders 1-2-3-4-5 and 5-4-3-2-1 (`test/solver.test.js` checks this for both presets).
+Pick one on the start screen (key G) or with `geometry=NAME` in the address, for example `geometry=diagram_3` or `geometry=balanced_1`. The default is the preset named by `"default"` in `config/geometry.json`. `diagram_3` is the default because the planner in `scripts/solver.js` wins a standard solo game with it for the orders 1-2-3-4-5 and 5-4-3-2-1 (`test/solver.test.js` checks this for every preset).
 
 What `diagram_3` knows and does not know:
 
@@ -193,6 +196,7 @@ What `diagram_3` knows and does not know:
 - The slots have the same linear width on every wheel (15.5 units) and are open to the rim.
 - Estimated by eye, not measured: the two chute entry angles on wheel 1 (about 300 and 65 degrees) and the tray exit on wheel 5 (about 119 degrees).
 - Unknown: the side offsets, that is how the slots of player 2's side are shifted against player 1's side. The rule sheet shows one side only. The preset uses half a slot pitch per wheel, the same placeholder as `best_estimate`.
+- The three `balanced` presets replace only these five side offsets. They come from a search with the lab (`tools/lab`, report in `tools/lab/results/balance/REPORT.md`): about 622000 games between the lab's computer policies, looking for offsets with which neither side of the frame is favoured, whoever starts, for a player who moves one chip at a time, one who brings several chips per turn, one who also watches the opponent, and mixed pairs. "Balanced" means within about 3 points of 50 percent for those heuristic policies at their default settings (2000 games per pair); it does not hold for every setting of the policies (see the report), `balanced_3` is not balanced for the policy that watches the opponent, and none of it says anything certain about people or about the Easy level of this page, which is not the lab's one-chip policy. Each preset lists its measured numbers in its `_comment`. The default preset is unchanged.
 - The key steps (6 degrees for every wheel) are a choice of this program, not taken from the rule sheet. 6 divides every slot pitch: 360, 120, 180, 90 and 72 degrees give 60, 20, 30, 15 and 12 steps per slot. Both presets use these steps. Earlier values were 15 and 12, then 10 and 9; the plan file may still name them.
 - When exactly a chip changes place is a model, not a measurement, see "Slot width, tolerance and rim gaps" below.
 
@@ -201,7 +205,7 @@ What `diagram_3` knows and does not know:
 - The option of the plan that lets any level see everything, for testing.
 - One shared copy of the policies for the page and the measurement lab. Medium and Hard were ported from the lab branch by hand. The lab still has its own copy on its branch (with its fast simulator), and its "sequential" differs from Easy here.
 - No tuning of the levels for play against people: the numbers of Medium and Hard are the lab's defaults, and no level was play-tested by a person.
-- The balance script (plan 4.2) and any tuning of the geometry.
+- Any tuning of the geometry against a real copy of the game. A balance search for the side offsets was run with the lab (the `balanced` presets, see "Geometry presets"); the default preset still has the placeholder offsets.
 - The choice of chute A is an engine option without a control on the page (only through the address). The three-in-a-row limit and the classic penalty have controls for two players only: solo practice does not use them.
 - Export of the game log from the page. The log holds the starting player, the seed and the optional rules, but only the engine can write it out so far.
 - Touch and mouse control, a rules page, a text description of the board for screen readers (plan phase 7). The page is keyboard only. Messages are announced through a live region, but the board itself is a picture.
@@ -259,7 +263,7 @@ npm run build
 npm run screenshot -- /some/output/directory [preset]
 ```
 
-`npm test` also runs tests of the build (the page is self-contained and holds the geometry values), of the pure interface logic, of the mode with a hidden side (`test/hotseat.test.js`: scripted games in which no line and no page element for a player may hold anything of the other side; the page elements run against a small stand-in document, `test/fake-dom.js`), of the computer opponent (`test/ai.test.js`: for every level legal moves against a player who turns at random and determinism, what a level is given, the own order, Hard taking a turn that wins, and headless games between the levels), of the game against the computer (`test/versus.test.js`: who moves when, the classic penalty, undo with the computer's reply, either seat, and the leak tests of the hidden view with the human as the viewer), and of the shipped geometry (a greedy planner in `scripts/solver.js` walks chips to the tray with the keys of the game, so both presets are known to be playable and winnable).
+`npm test` also runs tests of the build (the page is self-contained and holds the geometry values), of the pure interface logic, of the mode with a hidden side (`test/hotseat.test.js`: scripted games in which no line and no page element for a player may hold anything of the other side; the page elements run against a small stand-in document, `test/fake-dom.js`), of the computer opponent (`test/ai.test.js`: for every level legal moves against a player who turns at random and determinism, what a level is given, the own order, Hard taking a turn that wins, and headless games between the levels), of the game against the computer (`test/versus.test.js`: who moves when, the classic penalty, undo with the computer's reply, either seat, and the leak tests of the hidden view with the human as the viewer), and of the shipped geometry (a greedy planner in `scripts/solver.js` walks chips to the tray with the keys of the game, so every preset is known to be playable and winnable).
 
 `npm run screenshot` is a developer check of the built page in a real browser. It needs Playwright with Chromium on the machine (it is not a dependency of this project and is not installed by it). It opens `dist/downfall.html`, plays scripted games by key presses in solo practice, with two players side by side, with two players and a hidden side and against the computer in both views, saves screenshots (default directory: `downfall-screenshots` in the system temp directory) and fails on any browser console error. It checks the default preset, or the preset named as second argument, for example `npm run screenshot -- /some/output/directory best_estimate`.
 
@@ -291,7 +295,7 @@ Needs Node 18 or newer. No packages to install.
 npm test
 ```
 
-This runs `node --test test/*.test.js` with the built-in test runner. The engine tests use small hand-made geometries with exact angles (`test/helpers.js`), one of them with a rim gap and a linear slot width, so they do not depend on the values of the config file. Tests that read `config/geometry.json` do so on purpose: `test/solver.test.js` and `test/build.test.js` (both presets are playable and embedded), and some tests in `test/geometry.test.js`, `test/rules.test.js`, `test/history.test.js` and `test/ui.test.js` that check the shipped presets themselves.
+This runs `node --test test/*.test.js` with the built-in test runner. The engine tests use small hand-made geometries with exact angles (`test/helpers.js`), one of them with a rim gap and a linear slot width, so they do not depend on the values of the config file. Tests that read `config/geometry.json` do so on purpose: `test/solver.test.js` and `test/build.test.js` (every preset is playable and embedded), and some tests in `test/geometry.test.js`, `test/rules.test.js`, `test/history.test.js` and `test/ui.test.js` that check the shipped presets themselves.
 
 ### What the engine exposes
 

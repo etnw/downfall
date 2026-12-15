@@ -81,7 +81,7 @@ test('build: every geometry preset of the config file is embedded, value for val
   assert.equal(embedded.default, config.default);
   assert.equal(page.presetName, config.default);
   assert.deepEqual(page.presetNames, Object.keys(config.presets));
-  assert.deepEqual(Object.keys(embedded.presets), ['best_estimate', 'diagram_3']);
+  assert.deepEqual(Object.keys(embedded.presets), ['best_estimate', 'diagram_3', 'balanced_1', 'balanced_2', 'balanced_3']);
   assert.deepEqual(embedded.presets, config.presets);
   for (const name of Object.keys(config.presets)) assert.equal(embedded.presets[name].wheels.length, 5);
 });

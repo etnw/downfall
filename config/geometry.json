@@ -66,6 +66,99 @@
       ],
       "links": [[1, 2], [2, 3], [2, 4], [3, 4], [3, 5], [4, 5]],
       "linkOverrides": {}
+    },
+    "balanced_1": {
+      "status": "measured_from_diagram",
+      "_comment": [
+        "Copy of diagram_3 with other side offsets (88, 6.4, 0, 9.4, 43.6). Everything else is as in diagram_3; see its comments for what was measured.",
+        "side offsets chosen by balance search, not measured from the real game",
+        "Wheels 3, 4 and 5 have the equal sides offsets of diagram_3 (0, 9.4, 43.6), wheels 1 and 2 do not (equal sides would be 70 and 33.4). Most balanced candidate of the search and about twice the usual interference.",
+        "Confirmed metrics, lab policies, starting order 1-2-3-4-5, standard rules, 2000 games per pair (two fresh seeds of 1000), player 1 share of the decided games with 95 percent Wilson interval: sequential vs sequential 49.8 [47.6, 52.0], pipeline vs pipeline 49.2 [47.0, 51.4], hunter vs hunter 50.9 [48.7, 53.1], pipeline against sequential with both seatings pooled (4000 games) 51.2 [49.7, 52.8].",
+        "First mover share (2000 games each): sequential 50.9 [48.7, 53.1], pipeline 49.1 [46.9, 51.3], hunter 48.4 [46.2, 50.6].",
+        "Interference (share of turns that moved an opponent chip): sequential 19.2 percent, pipeline 21.0 percent, mixed 24.0 percent. Games ended by a forced wrong order: pipeline 20.4 percent, hunter 32.9 percent. Mean length: 134 turns (sequential), 90 turns (pipeline). No game of the confirmation runs stalled.",
+        "Robustness (1000 games per pair, worst distance of a side share from 50 over sequential, pipeline and mixed): epsilon 0.05: 1.8 points; epsilon 0.2: 7.5 points (sequential vs sequential 57.5 percent, so NOT robust there); pipeline lookahead 1: 2.9 points.",
+        "These numbers describe heuristic computer policies, not people and not optimal play. Runs: 20261215-bal5d_rich_confirm_seed54-4fa28799, 20261215-bal5d_rich_confirm_seed55-fc1584d6 and the three bal5d_rich_robust runs (branch lab-data). Report: tools/lab/results/balance/REPORT.md."
+      ],
+      "sideOffsetSource": "balance_search",
+      "slotWidth": 15.5,
+      "hubRadius": 10.4,
+      "maxRimGap": 0.3,
+      "contactGapTolerance": 0.5,
+      "chuteWheel": 1,
+      "trayWheel": 5,
+      "chuteAngles": { "left": 300, "right": 65 },
+      "trayExitAngle": 119,
+      "wheels": [
+        { "id": 1, "diameter": 61.3, "x": 100, "y": 30, "startAngle": 145.0, "sideOffset": 88, "slotCount": 1, "keyStep": 6, "slotInner": 0.37, "arrowAngle": 358.8 },
+        { "id": 2, "diameter": 73.3, "x": 137.6, "y": 92.7, "startAngle": 103.3, "sideOffset": 6.4, "slotCount": 3, "keyStep": 6, "slotInner": 0.5, "arrowAngle": 46.3 },
+        { "id": 3, "diameter": 60.9, "x": 79.0, "y": 135.9, "startAngle": 90.0, "sideOffset": 0, "slotCount": 2, "keyStep": 6, "slotInner": 0.40, "arrowAngle": 315.2 },
+        { "id": 4, "diameter": 84.8, "x": 147.8, "y": 177.3, "startAngle": 85.3, "sideOffset": 9.4, "slotCount": 4, "keyStep": 6, "slotInner": 0.55, "arrowAngle": 51.2 },
+        { "id": 5, "diameter": 100.0, "x": 59.8, "y": 219.2, "startAngle": 50.2, "sideOffset": 43.6, "slotCount": 5, "keyStep": 6, "slotInner": 0.59, "arrowAngle": 313.4 }
+      ],
+      "links": [[1, 2], [2, 3], [2, 4], [3, 4], [3, 5], [4, 5]],
+      "linkOverrides": {}
+    },
+    "balanced_2": {
+      "status": "measured_from_diagram",
+      "_comment": [
+        "Copy of diagram_3 with other side offsets (93, 4, 60, 75, 28). Everything else is as in diagram_3; see its comments for what was measured.",
+        "side offsets chosen by balance search, not measured from the real game",
+        "A geometry away from the equal sides: balanced in all pairs played, but with little interference (about one turn in ten).",
+        "Confirmed metrics, lab policies, starting order 1-2-3-4-5, standard rules, 2000 games per pair (two fresh seeds of 1000), player 1 share of the decided games with 95 percent Wilson interval: sequential vs sequential 49.7 [47.5, 51.9], pipeline vs pipeline 49.4 [47.2, 51.6], hunter vs hunter 52.2 [50.0, 54.4], pipeline against sequential with both seatings pooled (4000 games) 50.9 [49.4, 52.5].",
+        "First mover share (2000 games each): sequential 48.1 [45.9, 50.3], pipeline 48.0 [45.8, 50.2], hunter 48.4 [46.2, 50.6].",
+        "Interference (share of turns that moved an opponent chip): sequential 9.2 percent, pipeline 9.4 percent, mixed 10.6 percent. Games ended by a forced wrong order: pipeline 33.8 percent, hunter 60.7 percent. Mean length: 165 turns (sequential), 91 turns (pipeline). No game of the confirmation runs stalled.",
+        "Robustness (1000 games per pair, worst distance of a side share from 50 over sequential, pipeline and mixed): epsilon 0.05: 5.0 points (pipeline vs pipeline 45.0 percent, so NOT robust there); epsilon 0.2: 2.3 points; pipeline lookahead 1: 1.7 points.",
+        "These numbers describe heuristic computer policies, not people and not optimal play. Runs: 20261215-bal4_confirm_seed41-394e078a, 20261215-bal4_confirm_seed42-77da68e7 and the three bal4_robust runs (branch lab-data). Report: tools/lab/results/balance/REPORT.md."
+      ],
+      "sideOffsetSource": "balance_search",
+      "slotWidth": 15.5,
+      "hubRadius": 10.4,
+      "maxRimGap": 0.3,
+      "contactGapTolerance": 0.5,
+      "chuteWheel": 1,
+      "trayWheel": 5,
+      "chuteAngles": { "left": 300, "right": 65 },
+      "trayExitAngle": 119,
+      "wheels": [
+        { "id": 1, "diameter": 61.3, "x": 100, "y": 30, "startAngle": 145.0, "sideOffset": 93, "slotCount": 1, "keyStep": 6, "slotInner": 0.37, "arrowAngle": 358.8 },
+        { "id": 2, "diameter": 73.3, "x": 137.6, "y": 92.7, "startAngle": 103.3, "sideOffset": 4, "slotCount": 3, "keyStep": 6, "slotInner": 0.5, "arrowAngle": 46.3 },
+        { "id": 3, "diameter": 60.9, "x": 79.0, "y": 135.9, "startAngle": 90.0, "sideOffset": 60, "slotCount": 2, "keyStep": 6, "slotInner": 0.40, "arrowAngle": 315.2 },
+        { "id": 4, "diameter": 84.8, "x": 147.8, "y": 177.3, "startAngle": 85.3, "sideOffset": 75, "slotCount": 4, "keyStep": 6, "slotInner": 0.55, "arrowAngle": 51.2 },
+        { "id": 5, "diameter": 100.0, "x": 59.8, "y": 219.2, "startAngle": 50.2, "sideOffset": 28, "slotCount": 5, "keyStep": 6, "slotInner": 0.59, "arrowAngle": 313.4 }
+      ],
+      "links": [[1, 2], [2, 3], [2, 4], [3, 4], [3, 5], [4, 5]],
+      "linkOverrides": {}
+    },
+    "balanced_3": {
+      "status": "measured_from_diagram",
+      "_comment": [
+        "Copy of diagram_3 with other side offsets (104, 41, 73, 22, 18). Everything else is as in diagram_3; see its comments for what was measured.",
+        "side offsets chosen by balance search, not measured from the real game",
+        "A geometry away from the equal sides: balanced for sequential, pipeline and the mixed pair, NOT for hunter vs hunter (player 2 favoured), with more interference than balanced_2 when both players move several chips.",
+        "Confirmed metrics, lab policies, starting order 1-2-3-4-5, standard rules, 2000 games per pair (two fresh seeds of 1000), player 1 share of the decided games with 95 percent Wilson interval: sequential vs sequential 50.0 [47.8, 52.1], pipeline vs pipeline 49.9 [47.7, 52.1], hunter vs hunter 46.8 [44.6, 49.0], pipeline against sequential with both seatings pooled (4000 games) 51.7 [50.2, 53.3].",
+        "First mover share (2000 games each): sequential 52.4 [50.3, 54.6], pipeline 49.2 [47.0, 51.4], hunter 53.8 [51.6, 56.0].",
+        "Interference (share of turns that moved an opponent chip): sequential 10.2 percent, pipeline 21.8 percent, mixed 17.4 percent. Games ended by a forced wrong order: pipeline 20.0 percent, hunter 42.1 percent. Mean length: 146 turns (sequential), 82 turns (pipeline). No game of the confirmation runs stalled.",
+        "Robustness (1000 games per pair, worst distance of a side share from 50 over sequential, pipeline and mixed): epsilon 0.05: 4.5 points (mixed 54.5 percent); epsilon 0.2: 1.6 points; pipeline lookahead 1: 9.0 points (pipeline vs pipeline 41.0 percent, so NOT robust there).",
+        "These numbers describe heuristic computer policies, not people and not optimal play. Runs: 20261215-bal4_confirm_seed41-394e078a, 20261215-bal4_confirm_seed42-77da68e7 and the three bal4_robust runs (branch lab-data). Report: tools/lab/results/balance/REPORT.md."
+      ],
+      "sideOffsetSource": "balance_search",
+      "slotWidth": 15.5,
+      "hubRadius": 10.4,
+      "maxRimGap": 0.3,
+      "contactGapTolerance": 0.5,
+      "chuteWheel": 1,
+      "trayWheel": 5,
+      "chuteAngles": { "left": 300, "right": 65 },
+      "trayExitAngle": 119,
+      "wheels": [
+        { "id": 1, "diameter": 61.3, "x": 100, "y": 30, "startAngle": 145.0, "sideOffset": 104, "slotCount": 1, "keyStep": 6, "slotInner": 0.37, "arrowAngle": 358.8 },
+        { "id": 2, "diameter": 73.3, "x": 137.6, "y": 92.7, "startAngle": 103.3, "sideOffset": 41, "slotCount": 3, "keyStep": 6, "slotInner": 0.5, "arrowAngle": 46.3 },
+        { "id": 3, "diameter": 60.9, "x": 79.0, "y": 135.9, "startAngle": 90.0, "sideOffset": 73, "slotCount": 2, "keyStep": 6, "slotInner": 0.40, "arrowAngle": 315.2 },
+        { "id": 4, "diameter": 84.8, "x": 147.8, "y": 177.3, "startAngle": 85.3, "sideOffset": 22, "slotCount": 4, "keyStep": 6, "slotInner": 0.55, "arrowAngle": 51.2 },
+        { "id": 5, "diameter": 100.0, "x": 59.8, "y": 219.2, "startAngle": 50.2, "sideOffset": 18, "slotCount": 5, "keyStep": 6, "slotInner": 0.59, "arrowAngle": 313.4 }
+      ],
+      "links": [[1, 2], [2, 3], [2, 4], [3, 4], [3, 5], [4, 5]],
+      "linkOverrides": {}
     }
   }
 }

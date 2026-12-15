@@ -268,7 +268,7 @@ const RULE_SETS = [
   { startingOrder: '5-5-3-3-1/4-4-2-2-1' },
 ];
 
-// Easy on both presets with every rule set. Medium and hard, whose search
+// Easy on every preset with every rule set. Medium and hard, whose search
 // takes longer, on the default preset with shorter games.
 for (const { id: level } of LEVELS) test('legal moves: ' + level + ' never makes a move the engine refuses, against a player who turns at random', () => {
   let easyTurns = 0;
@@ -303,7 +303,7 @@ for (const { id: level } of LEVELS) test('legal moves: ' + level + ' never makes
       }
     });
   }
-  if (level === 'easy') assert.ok(games === 14 && easyTurns > 300, easyTurns + ' turns of easy in ' + games + ' games');
+  if (level === 'easy') assert.ok(games === 7 * Object.keys(file.presets).length && easyTurns > 300, easyTurns + ' turns of easy in ' + games + ' games');
   else assert.ok(games === 7 && easyTurns > 50, easyTurns + ' turns of ' + level + ' in ' + games + ' games');
 });
 
@@ -456,7 +456,7 @@ test('medium: one turn can advance more than one chip, which easy does not plan'
 
 // ---- whole games ----
 
-test('headless: easy against easy ends within 1000 turns in all three starting orders, on both presets', () => {
+test('headless: easy against easy ends within 1000 turns in all three starting orders, on every preset', () => {
   // Measured when this was written, 10 games per order and preset: the
   // longest game took 394 turns and none stalled. Games with the order
   // 1-2-3-4-5 end with a full tray. With the other two orders most games end
