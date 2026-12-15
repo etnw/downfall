@@ -15,6 +15,7 @@ npm run lab -- --offsets mirror                              # both sides equal 
 npm run lab -- --grid 60 --games 300                         # all 144 offset combinations on a 60 degree grid
 npm run lab -- --grid 15 --sample 300 --seed 2               # 300 random combinations of the 69120 on the 15 degree grid
 npm run lab -- --grid 60 --sweep start                       # the same for start angles
+npm run lab -- --combos list.txt --games 100                 # the side offset combinations listed in a file
 npm run lab -- replay <runid> <game number>                  # one game as an engine log on stdout
 npm run lab -- sqlite <runid> [<runid> ...]                  # tools/lab/out/lab.sqlite
 ```
@@ -76,6 +77,8 @@ Note what equal sides mean in play: every turn moves both players' chips in the 
 
 - for each wheel and each value: the mean over all presets with that value of the side bias (side share minus 50 percent), the first mover effect (first mover share minus 50 percent), the interference rate and the own chip hops per turn, with the number of presets and games behind the mean;
 - the share of the variance of the preset side shares that the wheel's value alone explains (eta squared), the value a wheel without effect gives by chance, the F ratio, and the spread of the means. A wheel with F below 3 is flagged "no visible effect".
+
+`--combos FILE` sweeps an explicit list instead of a grid: one combination of five side offsets per line (`A,B,C,D,E`, lines that start with `#` are skipped), each taken modulo the slot pitch, repeats dropped. The summary has the distribution and the most balanced presets but no breakdown by wheel. `tools/lab/balance.js` makes such lists (`gen random`, `partial`, `near`, `star`, `around`, `shifts`, `wheel`), merges the `sweep.csv` files of several runs into one row per combination (`merge`) and picks combinations from the merged file (`select`); `combos.js` holds the list makers. They were written for the balance search of the side offsets, see `results/balance/REPORT.md`. For screening runs `--log-first N` and `--no-forced-logs` keep `logs.jsonl.gz` small (any game can still be replayed from its row).
 
 Caveats: with few games per preset each preset is noisy (200 games give an interval of about +/- 7 points), so the "most balanced" list is partly luck and must be confirmed with more games. The breakdown uses plain means and looks at one wheel at a time: it cannot see effects that need two wheels together. On a random sample the cells have unequal and sometimes small numbers of presets.
 

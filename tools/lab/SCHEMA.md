@@ -8,7 +8,7 @@ All counts of players, wheels and starting orders start at 1 in the data. Angles
 | `manifest.json` | Everything needed to repeat the run: code version, options, seeds, the full geometry of every preset, the batches. |
 | `games.jsonl.gz` | One JSON object per line, one line per game. Split into `games-0001.jsonl.gz`, `games-0002.jsonl.gz`, ... when one file would pass 18 MB. |
 | `positions.jsonl.gz` | One line per sampled position (garble opportunity and zugzwang counts). Split the same way. |
-| `logs.jsonl.gz` | Full engine logs (the format of `Game.exportLog`), one per line, for the first 200 games of the run and for every game that stalled or ended by a forced wrong order. Split the same way. |
+| `logs.jsonl.gz` | Full engine logs (the format of `Game.exportLog`), one per line, for the first 200 games of the run (`--log-first`) and for every game that stalled or ended by a forced wrong order (the latter not with `--no-forced-logs`, see `plan.logForced`). Split the same way. |
 | `summary.json` | The numbers of `summary.md` in machine-readable form. Can be recomputed from the game rows. |
 | `summary.md` | Readable tables. |
 | `sweep.csv` | Sweeps only: one row per preset. |
@@ -37,7 +37,7 @@ The simulator and the policies are deterministic. A game is fixed by: the preset
 | `plan.seed`, `plan.turnCap`, `plan.sampleRate`, `plan.closeWithin`, `plan.logFirst`, `plan.verify` | numbers, boolean | Options of the run: seed, turn cap (turns of both players together), share of positions sampled, N of the dead heat statistic, number of first games whose log is kept, engine check on or off. |
 | `plan.params` | object | Policy parameters (see README, "Policies"): `epsilon`, `lookahead`, `beam`, `primedBonus`, `exposedPenalty`, `secondTurnWeight`, `opponentProgressWeight`, `opponentExposedBonus`. The same for both players. |
 | `plan.rules` | object | Rules used: standard two player game, optional rules off, how the first mover alternates. |
-| `plan.sweep` | object or null | Sweeps: `parameter` (`offsets` or `start`), `step` (degrees), `axes` (values per wheel), `grid_size`, `presets`. |
+| `plan.sweep` | object or null | Sweeps: `parameter` (`offsets` or `start`), `step` (degrees), `axes` (values per wheel), `grid_size`, `presets`. For a list of combinations (`--combos`): `list` true, `step`, `axes` and `grid_size` null. |
 | `plan.presets[]` | list | `id`, `base` (name in config/geometry.json), `offsets` (five side offsets), `start_angles` (five), `warnings` (number of geometry warnings of the engine's validator), `geometry` (the complete preset object as used). |
 | `plan.batches[]` | list | `index`, `kind` (`null`, `main` or `sweep`), `preset` (id), `policies` (player 1, player 2), `order`, `games`, `firstGame` (run wide number of its first game). |
 | `plan.totalGames` | whole number | Games in the run. |
@@ -109,7 +109,7 @@ One engine log per line: the object of `Game.exportLog()` (`format`, `version`, 
 
 ## sweep.csv
 
-One row per preset and policy pair of a sweep: `batch`, `preset`, `p1`, `p2`, `order`, `o1` to `o5`, `s1` to `s5`, `warnings`, `games`, `decided` (games with a winner), `stalled` (share of games), `side_share` (player 1's share of the decided games) with `side_share_lo` and `side_share_hi` (95 percent Wilson interval), `first_mover` (share of the decided games won by the first mover), `interference` (share of all turns that moved an opponent chip), `hops_per_turn` (own chip hops per own turn, both players pooled), `garble_opportunity` and `zugzwang` (shares of the sampled positions), `forced_wrong_order` and `own_wrong_order` (shares of games), `mean_turns`.
+One row per preset and policy pair of a sweep: `batch`, `preset`, `p1`, `p2`, `order`, `o1` to `o5`, `s1` to `s5`, `warnings`, `games`, `decided` (games with a winner), `stalled` (share of games), `side_share` (player 1's share of the decided games) with `side_share_lo` and `side_share_hi` (95 percent Wilson interval), `first_mover` (share of the decided games won by the first mover), `interference` (share of all turns that moved an opponent chip), `hops_per_turn` (own chip hops per own turn, both players pooled), `garble_opportunity` and `zugzwang` (shares of the sampled positions), `forced_wrong_order` and `own_wrong_order` (shares of games), `mean_turns`, `one_short` (share of the games that ended with a full tray in which the loser was exactly one chip short; near 1 means twin games, as with equal sides; empty in runs made before the column existed).
 
 ## summary.json
 

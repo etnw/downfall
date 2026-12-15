@@ -73,10 +73,17 @@ export function buildPlan(input, geometryFile = loadGeometryFile().file) {
 
   // Null experiment first: both sides equal, same policy on both sides.
   if (o.nullGames > 0) {
+    const seen = new Set();
     for (const name of Object.keys(geometryFile.presets)) {
       const base = geometryFile.presets[name];
       const id = name + '@mirror';
-      presets.push(presetEntry(id, name, withValues(base, mirrorOffsets(base), null)));
+      const mirrored = withValues(base, mirrorOffsets(base), null);
+      // Presets that differ in their side offsets only have the same equal
+      // sides geometry: play it once.
+      const key = JSON.stringify({ ...mirrored, _comment: null, status: null, sideOffsetSource: null });
+      if (seen.has(key)) continue;
+      seen.add(key);
+      presets.push(presetEntry(id, name, mirrored));
       addBatch('null', id, ['sequential', 'sequential'], STARTING_ORDERS[0], o.nullGames);
     }
   }
