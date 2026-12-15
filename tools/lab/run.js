@@ -12,6 +12,7 @@ import { getPreset, validatePreset } from '../../src/engine/geometry.js';
 import { STARTING_ORDERS } from '../../src/engine/setup.js';
 import { DEFAULT_PARAMS, POLICY_NAMES } from './policies.js';
 import { mirrorOffsets, withValues, gridAxes, gridCombos, gridSize } from './grid.js';
+import { uniqueCombos } from './combos.js';
 import { runTask } from './task.js';
 import { JsonlGzWriter } from './store.js';
 import { newAggregate, addRow, summarise, nullCheck, quantiles, wheelBreakdown } from './stats.js';
@@ -36,8 +37,10 @@ export const DEFAULT_OPTIONS = {
   grid: null, // step of the sweep grid in degrees
   sample: null, // number of random combinations of the grid
   sweep: 'offsets', // or 'start'
+  combos: null, // explicit list of side offset combinations (a sweep without a grid)
   nullGames: 400, // games per null batch, 0 switches the null experiment off
   logFirst: 200,
+  logForced: true, // keep the engine log of every forced wrong order game
   verify: false,
   label: null,
 };
@@ -80,10 +83,12 @@ export function buildPlan(input, geometryFile = loadGeometryFile().file) {
 
   const fixed = withValues(basePreset, o.offsets === 'mirror' ? mirrorOffsets(basePreset) : o.offsets, o.startAngles);
   let sweep = null;
-  if (o.grid) {
-    const axes = gridAxes(basePreset, o.grid);
-    const combos = gridCombos(axes, o.sample, o.seed);
-    sweep = { parameter: o.sweep, step: o.grid, axes, grid_size: gridSize(axes), presets: combos.length };
+  if (o.grid || o.combos) {
+    if (o.grid && o.combos) throw new Error('give a grid or a list of combinations, not both');
+    if (o.combos && o.sweep === 'start') throw new Error('a list of combinations holds side offsets only');
+    const axes = o.grid ? gridAxes(basePreset, o.grid) : null;
+    const combos = o.grid ? gridCombos(axes, o.sample, o.seed) : uniqueCombos(basePreset, o.combos);
+    sweep = { parameter: o.sweep, step: o.grid || null, axes, grid_size: axes ? gridSize(axes) : null, presets: combos.length, list: !o.grid };
     combos.forEach((combo) => {
       const geometry = o.sweep === 'start' ? withValues(fixed, null, combo) : withValues(fixed, combo, null);
       const id = baseName + (o.sweep === 'start' ? '@s=' : '@o=') + combo.join(',');
@@ -105,6 +110,7 @@ export function buildPlan(input, geometryFile = loadGeometryFile().file) {
     closeWithin: o.closeWithin,
     params: { ...DEFAULT_PARAMS, ...o.params },
     logFirst: o.logFirst,
+    logForced: o.logForced,
     verify: o.verify,
     rules: { mode: 'two_player', variant: 'standard', threeInARowLimit: false, classicPenalty: false, firstMover: 'players alternate, player 1 starts the even game numbers of a batch' },
     sweep,
@@ -213,6 +219,8 @@ function sweepRows(plan, batchSummaries) {
         forced_wrong_order: s.games ? s.reasons.forced_wrong_order / s.games : null,
         own_wrong_order: s.games ? s.reasons.own_wrong_order / s.games : null,
         mean_turns: s.mean_turns,
+        // Twin games: share of the full tray games whose loser was one chip short.
+        one_short: s.reasons.finished ? s.margins[1] / s.reasons.finished : null,
       };
     });
 }
@@ -240,7 +248,8 @@ function sweepAnalysis(plan, rows) {
       stalled_quantiles: quantiles(list.map((r) => r.stalled)),
       share_within_5_points: usable.length ? usable.filter((r) => Math.abs(r.side_share - 0.5) <= 0.05).length / usable.length : null,
       most_balanced: balanced,
-      wheels: plan.presets[0].geometry.wheels.map((w, i) => wheelBreakdown(list, i)),
+      // A list of combinations has too few presets per value for a breakdown.
+      wheels: plan.sweep.list ? [] : plan.presets[0].geometry.wheels.map((w, i) => wheelBreakdown(list, i)),
     };
   });
 }

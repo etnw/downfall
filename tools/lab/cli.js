@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { STARTING_ORDERS } from '../../src/engine/setup.js';
 import { parseList } from './grid.js';
+import { parseCombos } from './combos.js';
 import { buildPlan, executeRun, DEFAULT_OPTIONS, DEFAULT_DATA_DIR, LAB_DIR } from './run.js';
 import { nullMarkdown } from './report.js';
 import { gameConfig, simFor } from './task.js';
@@ -29,6 +30,7 @@ const HELP = `Downfall lab. Options (defaults in brackets):
   --grid DEG             sweep a grid with this step, each wheel from 0 to below its slot pitch
   --sample N             only N random combinations of the grid (drawn with the seed)
   --sweep offsets|start  what the grid changes [offsets]
+  --combos FILE          sweep the side offset combinations listed in FILE (one "A,B,C,D,E" per line)
   --turn-cap N           a game with more turns counts as stalled [${DEFAULT_OPTIONS.turnCap}]
   --epsilon X            share of random safe turns of a policy [0.1]
   --lookahead 1|2        own turns searched by pipeline and hunter [2]
@@ -36,6 +38,8 @@ const HELP = `Downfall lab. Options (defaults in brackets):
   --close N              dead heat: loser within N chips [${DEFAULT_OPTIONS.closeWithin}]
   --null-games N         games per null batch, 0 skips the null experiment [${DEFAULT_OPTIONS.nullGames}]
   --workers N            worker threads, 0 runs in the main thread [all CPUs]
+  --log-first N          keep the engine log of the first N games [${DEFAULT_OPTIONS.logFirst}]
+  --no-forced-logs       do not keep the engine log of every forced wrong order game
   --verify               replay every game on the real engine and count differences
   --label TEXT           part of the run id
   --data-dir DIR         where run folders go [tools/lab/data]
@@ -46,7 +50,7 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (!a.startsWith('--')) out._.push(a);
-    else if (['--verify', '--no-write', '--help'].includes(a)) out[a.slice(2)] = true;
+    else if (['--verify', '--no-write', '--help', '--no-forced-logs'].includes(a)) out[a.slice(2)] = true;
     else out[a.slice(2)] = argv[++i];
   }
   return out;
@@ -75,6 +79,9 @@ function optionsFrom(args) {
   whole('sample-rate', 'sampleRate');
   whole('close', 'closeWithin');
   whole('null-games', 'nullGames');
+  whole('log-first', 'logFirst');
+  if (args['no-forced-logs']) o.logForced = false;
+  if (args.combos) o.combos = parseCombos(readFileSync(args.combos, 'utf8'));
   if (args.sweep) o.sweep = args.sweep;
   if (args.label) o.label = args.label;
   if (args.verify) o.verify = true;

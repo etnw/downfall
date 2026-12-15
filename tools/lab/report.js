@@ -78,7 +78,8 @@ export function wheelMarkdown(w, parameter) {
 }
 
 export function sweepMarkdown(sweep) {
-  let out = '## Sweep of the ' + (sweep.parameter === 'start' ? 'start angles' : 'side offsets') + ' (grid step ' + sweep.step + ' degrees, ' + sweep.presets + ' of ' + sweep.grid_size + ' combinations)\n\n';
+  const what = sweep.list ? 'list of ' + sweep.presets + ' combinations' : 'grid step ' + sweep.step + ' degrees, ' + sweep.presets + ' of ' + sweep.grid_size + ' combinations';
+  let out = '## Sweep of the ' + (sweep.parameter === 'start' ? 'start angles' : 'side offsets') + ' (' + what + ')\n\n';
   out += 'Side share is player 1\'s share of the decided games of a preset. One row per preset is in sweep.csv.\n';
   out += 'Caveat: few games per preset, so a single preset is noisy. Read the intervals, not the ranking.\n\n';
   for (const a of sweep.analysis) {
@@ -95,7 +96,7 @@ export function sweepMarkdown(sweep) {
       ['preset', 'games', 'player 1 share of decided', 'first mover wins', 'interference', 'stalled'],
       a.most_balanced.map((r) => ['`' + r.preset + '`', r.games, ci({ p: r.side_share, lo: r.side_share_lo, hi: r.side_share_hi }), pct(r.first_mover), pct(r.interference), pct(r.stalled)]),
     );
-    out += '\nBreakdown by wheel: plain means over all presets that share the value. Each cell rests on the number of presets and games shown; with few presets per cell the means are noisy.\n\n';
+    if (a.wheels.length > 0) out += '\nBreakdown by wheel: plain means over all presets that share the value. Each cell rests on the number of presets and games shown; with few presets per cell the means are noisy.\n\n';
     for (const w of a.wheels) out += wheelMarkdown(w, sweep.parameter);
   }
   return out;
@@ -116,7 +117,7 @@ export function summaryMarkdown(plan, summary) {
 }
 
 export function sweepCsv(rows) {
-  const columns = ['batch', 'preset', 'p1', 'p2', 'order', 'o1', 'o2', 'o3', 'o4', 'o5', 's1', 's2', 's3', 's4', 's5', 'warnings', 'games', 'decided', 'stalled', 'side_share', 'side_share_lo', 'side_share_hi', 'first_mover', 'interference', 'hops_per_turn', 'garble_opportunity', 'zugzwang', 'forced_wrong_order', 'own_wrong_order', 'mean_turns'];
+  const columns = ['batch', 'preset', 'p1', 'p2', 'order', 'o1', 'o2', 'o3', 'o4', 'o5', 's1', 's2', 's3', 's4', 's5', 'warnings', 'games', 'decided', 'stalled', 'side_share', 'side_share_lo', 'side_share_hi', 'first_mover', 'interference', 'hops_per_turn', 'garble_opportunity', 'zugzwang', 'forced_wrong_order', 'own_wrong_order', 'mean_turns', 'one_short'];
   const lines = [columns.join(',')];
   for (const r of rows) {
     const flat = { ...r };

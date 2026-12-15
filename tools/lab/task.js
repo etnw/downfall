@@ -49,7 +49,7 @@ export function runTask(plan, task, cache) {
     Object.assign(row, g.row);
     rows.push(row);
     for (const p of g.positions) positions.push({ ...head, ...p });
-    const wanted = game <= plan.logFirst || row.reason === 'forced_wrong_order' || row.stalled === 1;
+    const wanted = game <= plan.logFirst || (plan.logForced !== false && row.reason === 'forced_wrong_order') || row.stalled === 1;
     if (wanted || plan.verify) {
       const log = engineLog(B, preset.id, row.first, g.moves, simResult(B, g.state));
       if (plan.verify && engineDifferences(B, g.state, log).length > 0) mismatches += 1;
